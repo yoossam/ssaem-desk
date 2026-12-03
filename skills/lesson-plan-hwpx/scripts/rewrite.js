@@ -205,7 +205,7 @@ function parseChanges(txt) {
     if (!line.trim() || line.startsWith('#')) continue;
     const m = line.match(/^@(\d+)(\+)?(?: (.*))?$/);
     if (!m) throw new Error(`알 수 없는 줄: ${line}`);
-    const e = get(+m[1]), body = (m[3] || '').replace(/^\[[^\]]*\]\s?/, '').replace(/⟦[^⟧]*⟧/g, '');
+    const e = get(+m[1]), body = (m[3] || '').replace(/^\[(?:본문|도형|표\d+[^\]]*)\]\s?/, '').replace(/⟦[^⟧]*⟧/g, '');
     if (m[2]) { const cp = body.match(/^\(복사 @(\d+)\)$/); e.ins.push(cp ? { copy: +cp[1] } : { text: body }); }
     else if (body.trim() === '(삭제)') e.del = true;
     else e.text = body;
