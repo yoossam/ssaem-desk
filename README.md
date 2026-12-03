@@ -37,4 +37,11 @@ Claude Code에서 쓰려면 스킬 폴더를 `~/.claude/skills/` 아래로 복�
 
 | 스킬 | 설명 |
 |------|------|
-| (아직 없음) | |
+| `hwp-template-fill` | 한글 양식(.hwp/.hwpx)의 표·서식은 그대로 두고 칸만 채움 (수업지도안 등) |
+| `hwpx-format-clone` | .hwpx 양식을 복제해 본문만 바꾸는 엔진 (`hwp-template-fill`이 사용) |
+
+## 출처
+
+- `hwp-template-fill`, `hwpx-format-clone`: [riedle03/hwp-lesson-plan-skills](https://github.com/riedle03/hwp-lesson-plan-skills) (커밋 80acad1, MIT 라이선스 — `third_party/hwp-lesson-plan-skills.LICENSE`). 원본을 가져온 뒤 고쳐 쓰고 있음.
+  - `.hwp`(구형) 양식은 [NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 `rhwp-edit` 스킬이 따로 필요.
+  - `.hwpx` 처리에 Python, 검증에 Node.js 18 이상이 필요.
