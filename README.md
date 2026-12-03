@@ -39,7 +39,7 @@ Claude Code에서 쓰려면 스킬 폴더를 `~/.claude/skills/` 아래로 복�
 |------|------|
 | `hwp-template-fill` | 한글 양식(.hwp/.hwpx)의 표·서식은 그대로 두고 칸만 채움 (수업지도안 등) |
 | `hwpx-format-clone` | .hwpx 양식을 복제해 본문만 바꾸는 엔진 (`hwp-template-fill`이 사용) |
-| `lesson-plan-hwpx` | 학교 지도안 양식 등록 + 메모만으로 초등 교수·학습 과정안을 채워 .hwpx로 내보냄 (2022 개정 성취기준 원문 포함, Node만 필요) |
+| `lesson-plan-hwpx` | 학교 지도안 양식 등록 + 메모만으로 초등 교수·학습 과정안을 채워 .hwpx로 내보냄. 긴 세안은 전에 쓴 지도안을 바탕으로 바꿔 씀 (2022 개정 성취기준 원문 포함, Node만 필요) |
 
 ## 출처
 
