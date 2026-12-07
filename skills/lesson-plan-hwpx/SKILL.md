@@ -26,7 +26,11 @@ description: 초등학교 교수·학습 과정안(지도안)을 학교 양식 �
 lesson-plan-hwpx/
 ├── scripts/lesson-plan.js        ① blank / fill / extract / check
 ├── scripts/rewrite.js            ② dump / apply
-├── scripts/review.js             ①② 마무리 검사: 성취기준 원문·시간 합·남은 원본 글·채울 ○
+├── scripts/review.js             ①② 마무리 검사: 성취기준 원문·시간 합·남은 원본 글·채울 ○ (+ --pages 쪽 그림·꼬리 줄)
+├── scripts/render.js             쪽 그림(PNG)·꼬리 줄 (rhwp 렌더러, 선택)
+├── scripts/diff.js               ② 고친 곳 전후 목록 (마크다운 표)
+├── scripts/hwp2hwpx.py           .hwp 지도안·양식 → .hwpx 사본 (선택)
+├── scripts/setup-renderer.js     render.js·hwp2hwpx.py 준비 (처음 한 번)
 ├── scripts/hwpx-zip.js
 ├── references/standards/         2022 개정 초등 성취기준 원문 (README.md 먼저)
 └── templates/<학교>/
@@ -39,6 +43,12 @@ lesson-plan-hwpx/
 ```
 
 스크립트: `node <skill>/scripts/lesson-plan.js ...` (Node 18+, 외부 패키지 없음).
+
+**선택 도구 (처음 한 번 `node <skill>/scripts/setup-renderer.js`)**: 스킬 폴더의 `.renderer/`에 렌더러(@rhwp/core, playwright-core)와 파이썬 가상환경(python-hwpx)을 받는다. 브라우저는 깔린 Chrome·Edge를 쓴다. 준비가 안 됐으면 이 도구들만 건너뛰고 나머지는 그대로 한다.
+- `.hwp`를 받으면: `<skill>/.renderer/py/Scripts/python.exe <skill>/scripts/hwp2hwpx.py 원본.hwp 작업폴더/사본.hwpx`(맥·리눅스는 `py/bin/python`). 원본은 그대로 두고 사본만 쓴다. 바꾸지 못하면(배포용·암호 문서) 한글에서 .hwpx로 저장해 달라고 한다. 바꾼 사본은 선생님이 한글에서 한 번 열어 모양을 확인하게 알린다.
+- 쪽 그림: `review.js ... --pages <폴더>`가 쪽마다 PNG를 만들고 꼬리 줄(한두 글자만 다음 줄로 넘어간 줄)을 "확인할 것"에 올린다. Claude가 PNG를 직접 보고 쪽 나눔·칸 넘침·글 겹침을 먼저 살핀다. 렌더러는 한글과 줄 폭이 조금 달라서 초벌 확인이고, 마지막 확인은 선생님이 한글에서 한다.
+
+이 선택 도구들은 한글 고수(hangeul-gosu, https://github.com/yoorrard/hangeul-gosu, MIT, (c) 2026 유영재)의 tools/render.py·tails.py·svgtext.py·hwp2hwpx.py·difftext.py·setup_renderer.sh를 옮겨 고친 것이다(각 파일 머리에 출처).
 
 ---
 
@@ -95,21 +105,21 @@ lesson-plan-hwpx/
 
 ```bash
 node <skill>/scripts/lesson-plan.js fill <skill>/templates/<학교>/양식.hwpx <skill>/templates/<학교>/form.json 내용.md 출력.hwpx
-node <skill>/scripts/review.js 출력.hwpx
+node <skill>/scripts/review.js 출력.hwpx --pages 작업폴더/쪽그림
 ```
 
-`review.js`의 "고쳐야 할 것"은 고쳐서 다시 내보낸다(종료 코드 1). 출력 파일은 선생님 작업 폴더(또는 지정한 곳)에 `<학년><교과>_<주제>_지도안.hwpx` 같은 이름으로 둔다. `fill`이 칸 높이 경고를 내면(고정 높이 칸에 글이 넘침) 그 칸 글을 줄여 다시 내보낸다.
+`review.js`의 "고쳐야 할 것"은 고쳐서 다시 내보낸다(종료 코드 1). 쪽 그림을 만들었으면 PNG를 훑어보고, 꼬리 줄은 그 문장을 조금 줄이거나 늘려 없앤다(양식의 글자 크기·줄 간격은 바꾸지 않는다). 출력 파일은 선생님 작업 폴더(또는 지정한 곳)에 `<학년><교과>_<주제>_지도안.hwpx` 같은 이름으로 둔다. `fill`이 칸 높이 경고를 내면(고정 높이 칸에 글이 넘침) 그 칸 글을 줄여 다시 내보낸다.
 
 ### 4) 알리기
 - 출력 파일 경로
 - `review.js`의 "채울 것(○)"과 "확인할 것"을 정리한 목록(비워 둔 날짜·학생 수, Claude가 짐작한 것)
-- 한글에서 볼 것: 쪽 나눔, 칸 높이(글이 잘리지 않는지). Claude는 한글 화면을 볼 수 없으므로 이 확인은 선생님이 한다.
+- 한글에서 볼 것: 쪽 나눔, 칸 높이(글이 잘리지 않는지). Claude는 렌더러 쪽 그림으로 먼저 보지만 한글과 조금 다르므로, 마지막 확인은 선생님이 한다.
 
 ---
 
 ## B. 양식 등록 (새 학교 양식)
 
-1. **원본은 건드리지 않는다.** 작업 폴더에 복사본을 만들어 그것만 쓴다. `.hwp`면 한글에서 `.hwpx`로 다시 저장해 달라고 한다.
+1. **원본은 건드리지 않는다.** 작업 폴더에 복사본을 만들어 그것만 쓴다. `.hwp`면 `hwp2hwpx.py`로 사본을 만들고, 안 되면 한글에서 `.hwpx`로 다시 저장해 달라고 한다.
 2. 복사본을 풀어(`hwpx-zip.js`의 `readZip`) `Contents/section0.xml`의 표 순서(중첩 표 포함, 1부터), 셀 주소(rowAddr/colAddr), 내용 칸의 `paraPrIDRef`·`charPrIDRef`를 확인한다. 예시가 채워진 칸의 글자 모양을 그대로 가져온다.
 3. `templates/jinnam-elementary/form.json`을 본보기로 새 `form.json`을 쓴다.
    - `fields`: 한 칸 = 한 키. `lead`(앞 공백), `prefix`(고정 앞말), `emph`(성취기준 코드 굵게), `fixed`(칸 높이 고정)
@@ -161,7 +171,7 @@ node <skill>/scripts/review.js 출력.hwpx
 
 등록 없이 선생님이 준 지도안(전에 쓴 것)을 바탕으로 쓴다. 표·그림·도형·색 상자·결재란은 손대지 않고 글만 바꾼다.
 
-1. **원본은 건드리지 않는다.** 작업 폴더에 복사본을 만든다. `.hwp`면 `.hwpx`로 저장해 달라고 한다.
+1. **원본은 건드리지 않는다.** 작업 폴더에 복사본을 만든다. `.hwp`면 `hwp2hwpx.py`로 사본을 만들고, 안 되면 `.hwpx`로 저장해 달라고 한다.
 2. 문단 목록을 뽑는다: `node <skill>/scripts/rewrite.js dump 사본.hwpx 문단.txt`
    - 줄마다 `@번호 [위치] 글`. 위치는 `표19 r2c1`(최상위 표 번호, 행, 열), `> r0c1`(안쪽 표), `> 도형`(글상자).
    - `☐`/`☑` = 체크박스, `⟦표⟧ ⟦그림⟧ ⟦도형⟧` = 문단 안의 개체(그대로 남음).
@@ -179,14 +189,16 @@ node <skill>/scripts/review.js 출력.hwpx
    - 색 상자(학생 주도성 등)의 색은 그대로 남는다. 종류 이름을 바꾸면 색이 안 맞으니, 같은 종류 상자를 복사해 쓴다.
    - 한 문단은 한 줄로 쓴다. 문단 안 일부만 굵게 하는 꾸밈은 바꾼 문단에서는 사라진다.
 5. 성취기준은 A와 같이 references 원문 그대로. 목표↔활동↔평가 맞물림, 체크박스(주도성 전략·평가 방법)가 활동과 맞는지 한 번 점검하고 내보낸다:
-   `node <skill>/scripts/rewrite.js apply 사본.hwpx 변경.txt 출력.hwpx` → `node <skill>/scripts/review.js 출력.hwpx 사본.hwpx`
+   `node <skill>/scripts/rewrite.js apply 사본.hwpx 변경.txt 출력.hwpx` → `node <skill>/scripts/review.js 출력.hwpx 사본.hwpx --pages 작업폴더/쪽그림`
    - "고쳐야 할 것"(구조, 성취기준 원문, 시간 합)이 있으면 변경 파일을 고쳐 다시 apply한다.
    - "그대로 남은 원본 글"은 글을 바꾼 칸에 남은 전 지도안 문단이다. 일부러 둔 것(같은 단계 이름 등)이 아니면 바꾼다.
+   - 꼬리 줄은 전 지도안에도 있던 것은 빼고 보여 준다. 바꾼 문단의 꼬리 줄은 문장을 조금 고쳐 없앤다.
    - 바꾼 문단과 그 주변(같은 칸의 문단, 그 칸을 품은 표·상자의 문단)은 줄 정보를 빼고 저장한다. 줄바꿈·칸 높이는 한글이 열 때 다시 계산한다. 줄 정보를 직접 계산해 넣으면 한글 계산과 어긋나 자간이 벌어지거나 표 안 표가 있는 문서가 손상된다.
-6. 다시 dump해서 바뀐 글을 훑어보고, 출력 경로·`review.js`의 채울 것(○)·한글에서 볼 것(쪽 나눔, 칸 크기)을 정리해 알린다. 한글에서 열어 저장하면 줄 정보가 다시 채워진다.
+6. 전후 목록을 만든다: `node <skill>/scripts/diff.js 사본.hwpx 출력.hwpx -o 작업폴더/전후목록.md`. 바뀐 문단을 훑어 의도와 다른 곳이 없는지 보고, 이 목록을 선생님께 함께 드린다(무엇을 바꿨는지 한눈에 검토). 출력 경로·`review.js`의 채울 것(○)·한글에서 볼 것(쪽 나눔, 칸 크기)도 정리해 알린다. 한글에서 열어 저장하면 줄 정보가 다시 채워진다.
 
 ## 한계
 - (①) 단계(행) 수는 양식에 고정. 단계 수가 다르면 `fill`이 오류를 낸다 → 양식의 단계 수에 맞춰 내용을 짠다.
-- `.hwp`는 직접 못 다룬다. `.hwpx`로 저장해 달라고 한다.
+- `.hwp`는 `hwp2hwpx.py`로 바꾼 사본으로만 다룬다(배포용·암호 문서는 못 바꿈). 결과는 언제나 `.hwpx`.
+- 쪽 그림(rhwp)은 한글과 줄 폭·높이가 조금 달라 꼬리 줄이 한두 개 다르게 나올 수 있다.
 - (①) 고정 높이 칸(칠판 표 등)은 넘치면 경고만 하고 잘릴 수 있다 → 글을 줄인다.
 - (②) 표의 행·열을 늘리거나 줄이지는 못한다(칸 안의 문단만). 행이 더 필요하면 한글에서 행을 추가한 파일을 받아 다시 dump한다.

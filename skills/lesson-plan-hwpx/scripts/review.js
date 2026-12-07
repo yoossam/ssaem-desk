@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // 다 쓴 지도안을 내보내기 전에 한 번 더 검사하고, 선생님께 알릴 것을 정리한다. (① 칸 채우기, ② 바꿔 쓰기 모두)
 //
-//   node review.js <out.hwpx> [base.hwpx]
+//   node review.js <out.hwpx> [base.hwpx] [--pages <쪽그림폴더>]
+//
+// --pages: 쪽 그림(PNG)을 만들고 꼬리 줄을 찾는다(render.js, 준비는 setup-renderer.js). base를 주면 원본에도 있던 꼬리 줄은 뺀다.
 //
 // 고쳐야 할 것 (있으면 종료 코드 1):
 //   - 파일 구조: XML 짝, mimetype 첫 항목
@@ -10,6 +12,7 @@
 // 확인할 것:
 //   - 남은 원본 글 (base를 주면): 글을 바꾼 칸 안에서 바꾸지 않고 남은 원본 문단
 //   - 새로 생긴 눌린 문단 (base를 주면 원본에도 있던 것은 뺌)
+//   - 꼬리 줄 (--pages): 한두 글자만 다음 줄로 넘어간 줄. 쪽 번호와 함께
 // 채울 것: ○ 자리 (날짜·학생 수처럼 알 수 없어 비운 곳)
 'use strict';
 const fs = require('fs');
@@ -98,16 +101,37 @@ function review(file, base) {
   return { fix, look, fill };
 }
 
-if (require.main === module) {
-  const [file, base] = process.argv.slice(2);
-  if (!file) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 14).join('\n')); process.exit(2); }
+// 쪽 그림 + 꼬리 줄. base가 있으면 원본에도 있던 꼬리 줄(같은 앞줄 끝·같은 꼬리)은 뺀다.
+async function pages(file, base, dir) {
+  const { render } = require('./render');
+  const r = await render(file, dir, { png: true });
+  let tails = r.tails;
+  if (base) {
+    const key = t => t.before + '/' + t.tail;
+    const old = new Set((await render(base, path.join(dir, '원본'), {})).tails.map(key));
+    tails = tails.filter(t => !old.has(key(t)));
+  }
+  return { n: r.pages, look: tails.map(t => `꼬리 줄 ${t.page}쪽: ${t.before} / ${t.tail}`) };
+}
+
+if (require.main === module) (async () => {
+  const a = process.argv.slice(2), pi = a.indexOf('--pages'), dir = pi >= 0 ? a[pi + 1] : null;
+  const [file, base] = a.filter((x, i) => !x.startsWith('--') && (pi < 0 || i !== pi + 1));
+  if (!file) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 18).join('\n')); process.exit(2); }
   try {
     const { fix, look, fill } = review(file, base);
+    if (dir) {
+      try {
+        const pg = await pages(file, base, dir);
+        look.push(...pg.look);
+        console.log(`■ 쪽 그림: ${pg.n}쪽 → ${dir} (p01.png …, 렌더러 초벌이라 마지막 확인은 한글에서)`);
+      } catch (e) { console.log('■ 쪽 그림: 건너뜀 (' + e.message + ')'); }
+    }
     const show = (title, xs, none) => console.log(`■ ${title}${xs.length ? ` (${xs.length})\n  - ` + xs.join('\n  - ') : `: ${none}`}`);
     show('고쳐야 할 것', fix, '없음 (구조·성취기준 원문·시간 합 통과)');
     show('확인할 것', look, base ? '없음' : '원본(base)을 주면 남은 원본 글도 찾음');
     show('채울 것(○)', fill, '없음');
     if (fix.length) process.exitCode = 1;
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
-}
-module.exports = { review };
+})();
+module.exports = { review, pages };
