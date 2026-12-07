@@ -265,4 +265,4 @@ if (require.main === module) {
     } else { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 17).join('\n')); process.exitCode = 2; }
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
 }
-module.exports = { dump, apply, analyse };
+module.exports = { dump, apply, analyse, allTables, topCells, cellParas, strip, ownText };
