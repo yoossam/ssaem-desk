@@ -89,6 +89,7 @@ lesson-plan-hwpx/
 ├── scripts/
 │   ├── lesson-plan.js          ① blank / fill / extract / check
 │   ├── rewrite.js              ② dump / apply
+│   ├── align.js                ② 과정 표 옆 칸(학습요항·자료)을 활동 줄 높이에 맞춰 바꿔 쓰기
 │   ├── analyze-form.js         처음 보는 양식 읽기 + form.json·질문지 초안
 │   ├── review.js               마무리 검사 + 자동 점수 (--pages면 쪽 그림·꼬리 줄)
 │   ├── diff.js                 고친 곳 전후 목록
@@ -126,6 +127,7 @@ node lesson-plan.js extract 지도안.hwpx form.json 내용.md           # 채�
 # ② 바꿔 쓰기 (세안)
 node rewrite.js dump  사본.hwpx 문단.txt                # 문단마다 @번호 [위치] 글
 node rewrite.js apply 사본.hwpx 변경.txt 출력.hwpx      # 바꿀 문단만 적은 파일대로 바꾸기
+node align.js  사본.hwpx 변경.txt 출력.hwpx            # 같은 일 + 맞춤 묶음(옆 칸 높이 맞춤), 렌더러 사용
 
 # 검사·평가
 node review.js 출력.hwpx [사본.hwpx] [--pages 쪽그림폴더]   # 고칠 것·확인할 것·채울 것 + 자동 점수
@@ -146,7 +148,12 @@ node render.js 출력.hwpx 쪽그림폴더 --png                   # 쪽 그림�
 @412 (삭제)                    문단 지우기 (상자를 품은 문단이면 상자째)
 @441+ (복사 @413)              413번 상자를 복사해 441 뒤에 넣기
 # 로 시작하는 줄은 메모
+
+@74-144 맞춤                   과정 표 옆 칸(학습요항·자료) 한 칸을 통째로 다시 채우기 (align.js)
+자료 / 살펴보기 => ▣ 자료를 살펴보고    ' / '는 문단 나눔, '=>' 뒤 활동 줄과 같은 높이에 놓음
 ```
+
+학습요항·자료 칸은 활동 칸과 한 행이라 활동 글 길이가 바뀌면 높이가 어긋납니다. `align.js`는 쪽 그림으로 실제 줄 높이를 재서 빈 문단을 넣고 빼며 맞춥니다(네 번까지 되풀이, 마지막 확인은 한글에서).
 
 ### 새 학교 양식 등록
 
