@@ -63,21 +63,34 @@ function lines(svg) {
 // --- 꼬리 줄 (tails.py) ---
 function tails(svgs, maxc = 3) {
   const out = [];
+  // a: 앞줄, b: 다음 줄. crossPage면 b는 다음 쪽 맨 윗줄이라 줄 사이 거리는 보지 않는다
+  const isTail = (a, b, crossPage) => {
+    const bt = b.t.replace(/\s/g, ''), at = a.t.replace(/\s/g, '');
+    const core = bt.replace(/[^0-9A-Za-z가-힣]/g, '');
+    if (!(core.length <= maxc && bt.length >= 1 && bt.length <= maxc + 2)) return false;
+    if (at.length < 7) return false;
+    if (!crossPage && !(b.y - a.y > 0 && b.y - a.y <= 2.1 * Math.max(a.fs, b.fs))) return false;
+    const centered = Math.abs((a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2) < 6;
+    if (!(centered || (b.x0 - a.x0 >= -3 && b.x0 - a.x0 <= 24))) return false;
+    if (a.x1 - a.x0 < 12 * a.fs * 0.5) return false;
+    if (Math.abs(a.fs - b.fs) > 0.6) return false; // 글자 크기가 다르면 다른 문단
+    return true;
+  };
+  const push = (page, a, b) => out.push({ page, before: '…' + a.t.replace(/\s/g, '').slice(-12), tail: b.t.replace(/\s/g, '') });
+  const pageNo = l => /^[-–]?\s*\d+\s*[-–]?$/.test(l.t.trim());
+  let prev = null;
   svgs.forEach((svg, pi) => {
     const L = lines(svg);
-    for (let i = 1; i < L.length; i++) {
-      const a = L[i - 1], b = L[i];
-      const bt = b.t.replace(/\s/g, ''), at = a.t.replace(/\s/g, '');
-      const core = bt.replace(/[^0-9A-Za-z가-힣]/g, '');
-      if (!(core.length <= maxc && bt.length >= 1 && bt.length <= maxc + 2)) continue;
-      if (at.length < 7) continue;
-      if (!(b.y - a.y > 0 && b.y - a.y <= 2.1 * Math.max(a.fs, b.fs))) continue;
-      const centered = Math.abs((a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2) < 6;
-      if (!(centered || (b.x0 - a.x0 >= -3 && b.x0 - a.x0 <= 24))) continue;
-      if (a.x1 - a.x0 < 12 * a.fs * 0.5) continue;
-      if (Math.abs(a.fs - b.fs) > 0.6) continue; // 글자 크기가 다르면 다른 문단
-      out.push({ page: pi + 1, before: '…' + at.slice(-12), tail: bt });
+    for (let i = 1; i < L.length; i++) if (isTail(L[i - 1], L[i], false)) push(pi + 1, L[i - 1], L[i]);
+    // 쪽이 넘어가는 자리: 다음 쪽 맨 윗줄과, 앞쪽에서 같은 단(열)의 맨 아랫줄
+    const body = L.filter(l => !pageNo(l));
+    if (prev && body.length) {
+      const top = body.reduce((m, l) => (l.y < m.y ? l : m));
+      const col = prev.filter(l => l.x0 <= top.x0 + 24 && l.x1 >= top.x0);
+      const last = col.length ? col.reduce((m, l) => (l.y > m.y ? l : m)) : null;
+      if (last && isTail(last, top, true)) push(pi + 1, last, top);
     }
+    prev = body;
   });
   return out;
 }

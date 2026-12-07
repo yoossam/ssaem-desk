@@ -14,6 +14,7 @@
 //   - 새로 생긴 눌린 문단 (base를 주면 원본에도 있던 것은 뺌)
 //   - 꼬리 줄 (--pages): 한두 글자만 다음 줄로 넘어간 줄. 쪽 번호와 함께
 // 채울 것: ○ 자리 (날짜·학생 수처럼 알 수 없어 비운 곳)
+// 자동 점수: 위 결과로 35점 (references/평가표.md). 판단 점수 65점은 Claude가 매긴다
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -101,6 +102,22 @@ function review(file, base) {
   return { fix, look, fill };
 }
 
+// 자동 점수 35점 (references/평가표.md). 꼬리 줄을 보지 않았으면 30점 만점을 35점으로 환산한다.
+function score(fix, look, { rendered }) {
+  const n = (xs, re) => xs.filter(x => re.test(x)).length;
+  const std = n(fix, /^(없는 성취기준 코드|성취기준 )/), time = n(fix, /^단계 시간 합/);
+  const struct = fix.length - std - time;
+  const rows = [
+    ['파일 구조', struct ? 0 : 10, 10],
+    ['성취기준 원문', Math.max(0, 10 - 5 * std), 10],
+    ['시간 합', time ? 0 : 5, 5],
+    ['남은 원본 글', Math.max(0, 5 - n(look, /^그대로 남은 원본 글/)), 5],
+  ];
+  if (rendered) rows.push(['꼬리 줄', Math.max(0, 5 - n(look, /^꼬리 줄/)), 5]);
+  const got = rows.reduce((a, r) => a + r[1], 0), max = rows.reduce((a, r) => a + r[2], 0);
+  return { total: Math.round(got * 35 / max), rows, scaled: max !== 35 };
+}
+
 // 쪽 그림 + 꼬리 줄. base가 있으면 원본에도 있던 꼬리 줄(같은 앞줄 끝·같은 꼬리)은 뺀다.
 async function pages(file, base, dir) {
   const { render } = require('./render');
@@ -120,10 +137,11 @@ if (require.main === module) (async () => {
   if (!file) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 18).join('\n')); process.exit(2); }
   try {
     const { fix, look, fill } = review(file, base);
+    let rendered = false;
     if (dir) {
       try {
         const pg = await pages(file, base, dir);
-        look.push(...pg.look);
+        look.push(...pg.look); rendered = true;
         console.log(`■ 쪽 그림: ${pg.n}쪽 → ${dir} (p01.png …, 렌더러 초벌이라 마지막 확인은 한글에서)`);
       } catch (e) { console.log('■ 쪽 그림: 건너뜀 (' + e.message + ')'); }
     }
@@ -131,7 +149,10 @@ if (require.main === module) (async () => {
     show('고쳐야 할 것', fix, '없음 (구조·성취기준 원문·시간 합 통과)');
     show('확인할 것', look, base ? '없음' : '원본(base)을 주면 남은 원본 글도 찾음');
     show('채울 것(○)', fill, '없음');
+    const sc = score(fix, look, { rendered });
+    console.log(`■ 자동 점수 ${sc.total}/35 (${sc.rows.map(r => `${r[0]} ${r[1]}/${r[2]}`).join(', ')}${sc.scaled ? ', 꼬리 줄은 --pages로 봄' : ''})`);
+    console.log('  판단 점수 65점은 references/평가표.md로 Claude가 매긴다');
     if (fix.length) process.exitCode = 1;
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
 })();
-module.exports = { review, pages };
+module.exports = { review, pages, score };
