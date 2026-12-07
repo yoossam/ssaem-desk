@@ -18,7 +18,7 @@ const { execSync, spawnSync } = require('child_process');
 
 const DIR = path.join(__dirname, '..', '.renderer');
 fs.mkdirSync(DIR, { recursive: true });
-if (!fs.existsSync(path.join(DIR, 'package.json'))) fs.writeFileSync(path.join(DIR, 'package.json'), '{"name":"lesson-plan-renderer","private":true}\n');
+if (!fs.existsSync(path.join(DIR, 'package.json'))) fs.writeFileSync(path.join(DIR, 'package.json'), '{"name":"cheokcheok-renderer","private":true}\n');
 
 console.log('[1/3] @rhwp/core, playwright-core 내려받기 →', DIR);
 execSync('npm install --silent --no-audit --no-fund @rhwp/core@^0.9.2 playwright-core@^1.50.0', { cwd: DIR, stdio: 'inherit' });

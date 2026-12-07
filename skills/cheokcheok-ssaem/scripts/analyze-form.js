@@ -401,7 +401,7 @@ function draftForm(a) {
 }
 
 function draftQuestions(a, kind) {
-  const L = [`# 질문지 초안: ${path.basename(a.file)} (${kind})`, '', '분석기가 만든 초안입니다. 0절 대화의 바탕으로 씁니다. 선생님 메모로 정해진 것은 묻지 않습니다.', ''];
+  const L = [`# 질문지 초안: ${path.basename(a.file)} (${kind})`, '', '분석기가 만든 초안입니다. 틀(references/지도안.md 2절)에 양식 칸 요소를 더할 때 바탕으로 씁니다. 선생님 메모로 정해진 것은 묻지 않습니다.', ''];
   const by = fill => [...new Map([...a.found, ...a.heads].filter(f => f.fill === fill).map(f => [f.key, f])).values()];
   L.push('## 사실 (선생님만 아는 것, 모르면 ○)', ...by('사실').map(f => `- ${f.key}:`), '');
   L.push('## 골라 주세요');

@@ -39,17 +39,23 @@ Claude Code에서 쓰려면 스킬 폴더를 `~/.claude/skills/` 아래로 복�
 |------|------|
 | `hwp-template-fill` | 한글 양식(.hwp/.hwpx)의 표·서식은 그대로 두고 칸만 채움 (수업지도안 등) |
 | `hwpx-format-clone` | .hwpx 양식을 복제해 본문만 바꾸는 엔진 (`hwp-template-fill`이 사용) |
-| [`lesson-plan-hwpx`](skills/lesson-plan-hwpx/README.md) | 학교 양식 그대로 초등 교수·학습 과정안(.hwpx). 선택형 질의응답으로 뼈대를 정하고, 약안은 칸 채우기·세안은 전 지도안 바꿔 쓰기, 성취기준 원문 대조·쪽 그림 검사·100점 자체 평가와 보완까지 (Node만 필요, 쪽 그림·.hwp는 선택) |
+| [`cheokcheok-ssaem`](skills/cheokcheok-ssaem/README.md) (척척쌤) | 초등 교사 문서 세 가지(교수·학습 과정안, 학교 계획서, 공문서)를 한글 파일(.hwpx)로 한 번에. 대화로 틀을 모아 준비 점수로 빠진 것만 묻고 만든다. 지도안은 학교 양식 그대로(칸 채우기·바꿔 쓰기, 성취기준 원문 대조), 계획서·기안문·가정통신문은 새로 짜고 공문은 에듀파인 본문도 준다. 100점 자체 평가와 보완 (Node만 필요, 쪽 그림·.hwp는 선택) |
 
-## lesson-plan-hwpx 한눈에 보기
+## 척척쌤 한눈에 보기
 
-[![lesson-plan-hwpx 설명](skills/lesson-plan-hwpx/docs/overview-top.png)](skills/lesson-plan-hwpx/README.md)
+교수·학습 과정안, 계획서, 공문서를 한 스킬로: **틀 → 준비 점검 → 빈 곳만 묻기 → 만들기**.
 
-스펙·적용 방법·설명서: [skills/lesson-plan-hwpx/README.md](skills/lesson-plan-hwpx/README.md)
+| 계획서 | 기안문 | 가정통신문 |
+|---|---|---|
+| ![계획서](skills/cheokcheok-ssaem/docs/sample-plan.png) | ![기안문](skills/cheokcheok-ssaem/docs/sample-official.png) | ![가정통신문](skills/cheokcheok-ssaem/docs/sample-letter.png) |
+
+[![지도안 설명](skills/cheokcheok-ssaem/docs/overview-top.png)](skills/cheokcheok-ssaem/README.md)
+
+스펙·적용 방법·설명서: [skills/cheokcheok-ssaem/README.md](skills/cheokcheok-ssaem/README.md)
 
 ## 출처
 
 - `hwp-template-fill`, `hwpx-format-clone`: [riedle03/hwp-lesson-plan-skills](https://github.com/riedle03/hwp-lesson-plan-skills) (커밋 80acad1, MIT 라이선스 — `third_party/hwp-lesson-plan-skills.LICENSE`). 원본을 가져온 뒤 고쳐 쓰고 있음.
   - `.hwp`(구형) 양식은 [NomaDamas/k-skill](https://github.com/NomaDamas/k-skill)의 `rhwp-edit` 스킬이 따로 필요.
   - `.hwpx` 처리에 Python, 검증에 Node.js 18 이상이 필요.
-- `lesson-plan-hwpx`의 쪽 그림·.hwp 변환·전후 목록 도구: [yoorrard/hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) (MIT, © 2026 유영재)에서 옮겨 고침. 렌더러 rhwp(MIT), python-hwpx(Apache-2.0)는 각자 내려받음.
+- `cheokcheok-ssaem`(척척쌤)의 계획서·공문서 바탕(`assets/base.hwpx`)·생김새·문서 규칙(`references/문서_규칙.md`)과 쪽 그림·.hwp 변환·전후 목록 도구: [yoorrard/hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) (MIT, © 2026 유영재 — `third_party/hangeul-gosu.LICENSE`)에서 가져와 고침. 렌더러 rhwp(MIT), python-hwpx(Apache-2.0)는 각자 내려받음.
