@@ -32,6 +32,7 @@ lesson-plan-hwpx/
 ├── scripts/hwp2hwpx.py           .hwp 지도안·양식 → .hwpx 사본 (선택)
 ├── scripts/setup-renderer.js     render.js·hwp2hwpx.py 준비 (처음 한 번)
 ├── scripts/hwpx-zip.js
+├── README.md, docs/            사람이 읽는 스펙·적용 방법·설명서와 설명 이미지
 ├── references/평가표.md          D절 자체 평가 100점 기준 (자동 35 + 판단 65)
 ├── references/standards/         2022 개정 초등 성취기준 원문 (README.md 먼저)
 └── templates/<학교>/
