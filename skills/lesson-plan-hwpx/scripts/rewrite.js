@@ -62,7 +62,7 @@ function topCells(tbl) {
     const sp = flat.match(/<hp:cellSpan colSpan="(\d+)" rowSpan="(\d+)"\/>/);
     const sz = flat.match(/<hp:cellSz width="(\d+)" height="(\d+)"\/>/);
     const mg = flat.match(/<hp:cellMargin left="(\d+)" right="(\d+)" top="(\d+)" bottom="(\d+)"\/>/);
-    cells.push({ start: tc, end, xml, c: +a[1], r: +a[2], cs: +sp[1], rs: +sp[2], w: +sz[1], h: +sz[2], mt: +mg[3], mb: +mg[4] });
+    cells.push({ start: tc, end, xml, c: +a[1], r: +a[2], cs: +sp[1], rs: +sp[2], w: +sz[1], h: +sz[2], ml: +mg[1], mr: +mg[2], mt: +mg[3], mb: +mg[4] });
     p = end;
   }
   return cells;

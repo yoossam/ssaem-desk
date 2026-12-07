@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // 처음 보는 지도안 양식을 읽고, 지도안 요소 사전(references/지도안_요소.json)에 맞춰 무엇이 어디 있는지 보고한다.
 //
-//   node analyze-form.js <양식.hwpx> [-o 보고.md] [--json 결과.json] [--draft <폴더>] [--kind 약안|세안]
+//   node analyze-form.js <양식.hwpx> [-o 보고.md] [--json 결과.json] [--draft <폴더>] [--kind 약안|세안] [--conf 확인.json]
 //
 // 보고: ① 찾은 요소(이름표 칸 → 내용 칸, dump의 @id, form.json 표 번호) ② 교수·학습 과정 표(단계·열·시간)
 //       ③ 고르는 칸(☐ 보기) ④ 큰 제목(세안의 '단원의 개관' 같은 절) ⑤ 처음 보는 이름표 칸 ⑥ 보통 있는데 이 양식에 없는 요소
+//       ⑦ 글자 함정 ⑧ 칸 너비 ⑨ 양식 이해 점수(자동 85 + Claude 판단 15, 85점 이상이고 0점 항목이 없어야 지도안을 쓴다)
+// --conf: 선생님께 여쭙거나 확인한 것({"labels":{이름표:요소|"그대로"},"pairs":[요소],"rules":"…"})을 점수에 반영한다.
 // --draft: <폴더>/form.draft.json(① 칸 채우기용 초안)과 질문지_초안.md를 만든다. 처음 보는 칸은 선생님께 물을 거리로 넣는다.
 // .hwp는 먼저 사본으로 바꾼다: python hwp2hwpx.py 원본.hwp 사본.hwpx
 'use strict';
@@ -92,8 +94,10 @@ function procOf(t, T) {
   return { table: t, cols, firstRow, stages, marks, inner, score, total: stages.reduce((a, s) => a + (s.time || 0), 0) };
 }
 
-function analyze(file) {
-  const sec = readZip(file).find(e => e.name === 'Contents/section0.xml').data.toString('utf8');
+function analyze(file, conf = {}) {
+  const entries = readZip(file);
+  const sec = entries.find(e => e.name === 'Contents/section0.xml').data.toString('utf8');
+  const header = (entries.find(e => e.name === 'Contents/header.xml') || { data: Buffer.from('') }).data.toString('utf8');
   const ps = analyse(sec);
   const tables = allTables(sec);
   const tops = tables.filter(t => !tables.some(o => o.start < t.start && o.end > t.end));
@@ -180,7 +184,7 @@ function analyze(file) {
       if (dest) {
         const tx = l.prefix ? [dest.texts.join(' ').replace(l.prefix, '')] : l.inline ? dest.texts.slice(1) : dest.texts;
         const px = cellParas(dest.xml).paras, sx = l.inline && !l.prefix ? px[1] || px[0] : px[0];
-        Object.assign(f, { to: loc(t, dest), r: dest.r, c: dest.c, ...style(sx || ''), ids: idsIn(dest.start, dest.end), sample: short(tx.join(' ').replace(/\s+/g, ' ').trim()) });
+        Object.assign(f, { to: loc(t, dest), r: dest.r, c: dest.c, w: dest.w - (dest.ml || 0) - (dest.mr || 0), ...style(sx || ''),ids: idsIn(dest.start, dest.end), sample: short(tx.join(' ').replace(/\s+/g, ' ').trim()) });
         used.add(dest);
       } else f.to = '(내용 칸을 못 찾음)';
       found.push(f); used.add(c);
@@ -241,7 +245,88 @@ function analyze(file) {
   for (const f of found) for (const m of f.label.matchAll(/[(（]([^)）]+)[)）]/g)) { const e = match(m[1]); if (e) has.add(e.key); }
   if (has.has('자료_교사') || has.has('자료_학생')) has.add('자료');
   const kind = DICT.elements.some(e => e.group === '세안' && e.body && has.has(e.key)) ? '세안' : '약안';
-  return { file, kind, title, tables: T.length, found, proc, boxes, heads, unknown, has };
+  const traps = trapsOf(sec, ps);
+  const widths = widthsOf(found, proc, header);
+  const a = { file, kind, title, tables: T.length, found, proc, boxes, heads, unknown, has, traps, widths };
+  a.score = understand(a, conf); a.conf = conf;
+  return a;
+}
+
+// ---- 글자 함정: 눈으로는 같아 보여 글 찾기·바꾸기가 어긋나는 것 (hwpx-jkf87 map_preflight.py의 생각을 빌림)
+function trapsOf(sec, ps) {
+  const out = [];
+  const text = ps.map(p => p.text).join('\n');
+  const dots = [['·', 'U+00B7'], ['‧', 'U+2027'], ['․', 'U+2024'], ['ㆍ', 'U+318D'], ['∙', 'U+2219']]
+    .map(([c, u]) => [c, u, text.split(c).length - 1]).filter(x => x[2]);
+  if (dots.length > 1) out.push({ kind: '섞인 가운뎃점', note: dots.map(([c, u, n]) => `${c}(${u}) ${n}번`).join(', ') + ' — 글을 찾을 때는 dump의 글자를 그대로 복사해 쓴다' });
+  const shy = ps.filter(p => p.text.includes('­'));
+  if (shy.length) out.push({ kind: '보이지 않는 하이픈', note: `${shy.length}문단 (예: @${shy[0].id}). 예상 반응 줄 앞머리로 쓰는 양식이 있다. 새 줄도 같은 글자로 시작한다`, ids: shy.map(p => p.id) });
+  const ctl = [];
+  for (const p of ps) {
+    const px = sec.slice(p.start, sec.indexOf('</hp:p>', p.start));
+    if (/<hp:(fwSpace|lineBreak)\b/.test(px)) ctl.push(p.id);
+  }
+  if (ctl.length) out.push({ kind: '문단 안 줄바꿈·고정폭 빈칸', note: `${ctl.length}문단 (예: @${ctl[0]}). 바꿔 쓰면 사라지니 문단을 나눠 쓴다`, ids: ctl });
+  const link = [];
+  for (const m of sec.matchAll(/<hp:fieldBegin [^>]*type="HYPERLINK"/g)) { const p = ps.filter(q => q.start < m.index).pop(); if (p) link.push(p.id); }
+  if (link.length) out.push({ kind: '링크 모양 문단', note: `${link.length}곳 (예: @${link[0]}). 이 문단에 다른 글을 쓰면 파란 밑줄이 남으니 (삭제)하고 옆 문단을 쓴다`, ids: link });
+  return out;
+}
+
+// ---- 칸 너비: 내용 칸의 폭과 글자 크기로 한 줄에 들어가는 한글 글자 수를 어림한다
+function widthsOf(found, proc, header) {
+  const ch = {};
+  for (const m of header.matchAll(/<hh:charPr id="(\d+)" height="(\d+)"[\s\S]*?<\/hh:charPr>/g)) {
+    const ratio = +((m[0].match(/<hh:ratio hangul="(\d+)"/) || [0, 100])[1]), sp = +((m[0].match(/<hh:spacing hangul="(-?\d+)"/) || [0, 0])[1]);
+    ch[m[1]] = +m[2] * ratio / 100 * (1 + sp / 100);
+  }
+  const cpl = (w, cp) => (w > 0 && ch[cp] ? Math.floor(w / ch[cp]) : null);
+  const out = [];
+  for (const f of found) if (f.w) out.push({ key: f.key, at: f.to, cpl: cpl(f.w, f.cp) });
+  if (proc) for (const [role, cols] of Object.entries(proc.cols)) for (const col of cols) {
+    const c = proc.table.cells.find(x => x.r === proc.firstRow && x.c === col.c) || proc.table.cells.find(x => x.r >= proc.firstRow && x.c === col.c);
+    if (!c) continue;
+    const px = cellParas(c.xml).paras, sx = px.find(p => ownText(strip(p).flat).trim()) || px[0] || '';
+    out.push({ key: `과정.${col.label}`, at: `과정 표 c${col.c}`, cpl: cpl(c.w - (c.ml || 0) - (c.mr || 0), style(sx).cp), role });
+  }
+  return out;
+}
+
+// ---- 양식 이해 점수: 자동 85점 + 판단 15점(양식의 성격, Claude). 85점 이상이고 0점 항목이 없어야 지도안을 쓴다
+// conf(확인 파일): 선생님께 여쭙거나 Claude가 dump로 확인한 것. 확인한 만큼 점수를 돌려준다
+//   { "labels": { "AI 활용 팁 (학생용)": "유의점" | "그대로" }, "pairs": ["학습 목표"], "rules": "규칙.md 또는 확인한 내용" }
+function understand(a, conf = {}) {
+  const rows = [], cl = conf.labels || {}, ok = new Set(conf.pairs || []);
+  const told = u => cl[u.text] !== undefined || cl[u.at] !== undefined;
+  const unk = a.unknown.filter(u => !told(u)).length + a.heads.filter(h => !h.key && !told(h)).length;
+  const known = a.found.length + a.heads.filter(h => h.key).length + a.unknown.filter(told).length + a.heads.filter(h => !h.key && told(h)).length;
+  rows.push(['칸 알아보기', known + unk ? Math.round(25 * known / (known + unk)) : 0, 25, unk ? `처음 보는 칸 ${unk}개` : '']);
+  const dupKeys = new Set(), seen = new Set();
+  for (const f of a.found) { const k = f.table + ':' + f.key; if (seen.has(k) && !ok.has(f.key)) dupKeys.add(f.key); seen.add(k); }
+  const miss = a.found.filter(f => f.r == null && !ok.has(f.key)).length;
+  // 글을 써야 하는 요소인데 내용 칸이 한 줄 세 글자도 안 되면 짝을 잘못 잡았을 수 있다
+  const tiny = a.widths.filter(x => x.cpl != null && x.cpl <= 3 && !x.role && !ok.has(x.key) && (a.found.find(f => f.key === x.key) || {}).fill === 'Claude');
+  rows.push(['내용 칸 짝', Math.max(0, 15 - 3 * miss - 2 * dupKeys.size - 2 * tiny.length), 15, [miss ? `못 찾은 내용 칸 ${miss}` : '', dupKeys.size ? `같은 표에서 두 번 잡힌 요소: ${[...dupKeys].join(', ')}` : '', tiny.length ? `너무 좁은 내용 칸(짝 확인): ${tiny.map(x => `${x.key} ${x.at}`).join(', ')}` : ''].filter(Boolean).join(', ')]);
+  let pr = 0, prn = [];
+  if (a.proc) {
+    pr += 8;
+    if (a.proc.cols.activity) pr += 3; else prn.push('활동 열 못 찾음');
+    if (a.proc.cols.stage || a.proc.stages.some(s => s.known)) pr += 3; else prn.push('단계 열 못 찾음');
+    const times = a.proc.stages.filter(s => s.time != null);
+    if (times.length && [40, 45, 80, 90].includes(a.proc.total)) pr += 6;
+    else if (!times.length) { pr += 3; prn.push('단계 시간이 비어 있어 합을 못 봄'); }
+    else prn.push(`단계 시간 합 ${a.proc.total}분`);
+  } else prn.push('과정 표 못 찾음');
+  rows.push(['과정 표', pr, 20, prn.join(', ')]);
+  const mk = a.proc ? Object.keys(a.proc.marks).length : 0;
+  const noteSym = a.proc && a.proc.cols.notes ? /[☐□※㉶-]/.test(a.proc.cols.notes.map(c => c.label).join('') + a.proc.table.cells.filter(c => c.c === a.proc.cols.notes[0].c).map(c => c.text).join('')) : false;
+  rows.push(conf.rules ? ['줄 규칙', 10, 10, `확인함: ${short(String(conf.rules), 30)}`]
+    : ['줄 규칙', (mk ? 6 : 0) + (noteSym ? 4 : 0), 10, [mk ? '' : '활동 줄 기호를 못 읽음(예시 글이 없는 빈 양식이면 규칙.md나 선생님께 확인)', noteSym ? '' : '자료·유의점 기호 못 읽음'].filter(Boolean).join(', ')]);
+  rows.push(['글자 함정', 5, 5, a.traps.length ? a.traps.map(t => t.kind).join(', ') + ' 찾아 둠' : '없음']);
+  const w = a.widths.filter(x => x.cpl != null), tot = a.widths.length;
+  rows.push(['칸 너비', tot ? Math.round(10 * w.length / tot) : 0, 10, (w.filter(x => x.cpl <= 12).length ? `좁은 칸 ${w.filter(x => x.cpl <= 12).length}곳` : '') ]);
+  const auto = rows.reduce((s, r) => s + r[1], 0);
+  return { rows, auto, max: 85 };
 }
 
 
@@ -275,6 +360,18 @@ function report(a, kind) {
   for (const u of a.unknown) L.push(`- ${u.at} ${ids(u.ids)}: ${u.text}`);
   const miss = missing(a, kind);
   L.push('', `## ⑥ ${kind}에 보통 있는데 이 양식에 없는 요소 (${miss.length})`, '', miss.length ? miss.join(', ') + ' — 양식이 일부러 뺀 것인지 확인합니다. 억지로 칸을 만들지 않습니다.' : '없음');
+  L.push('', `## ⑦ 글자 함정 (${a.traps.length})`);
+  for (const t of a.traps) L.push(`- ${t.kind}: ${t.note}`);
+  const narrow = a.widths.filter(x => x.cpl != null && x.cpl <= 12);
+  L.push('', `## ⑧ 칸 너비 (한 줄 한글 글자 수 어림, 좁은 칸 ${narrow.length})`);
+  for (const x of a.widths) L.push(`- ${x.key} (${x.at}): ${x.cpl == null ? '못 셈' : `약 ${x.cpl}자`}${x.cpl != null && x.cpl <= 12 ? ' ← 좁음: 짧게 쓰고, 끝 한두 글자만 넘어가지 않게' : ''}`);
+  const s = a.score;
+  L.push('', `## ⑨ 양식 이해 점수: 자동 ${s.auto}/${s.max} + 판단 ?/15`, '', '| 항목 | 점수 | 메모 |', '|---|---|---|');
+  for (const r of s.rows) L.push(`| ${r[0]} | ${r[1]}/${r[2]} | ${r[3] || ''} |`);
+  if (a.conf && Object.keys(a.conf).length) L.push(`| (확인 파일 반영) | | 이름표 ${Object.keys(a.conf.labels || {}).length}개, 짝 ${(a.conf.pairs || []).length}개${a.conf.rules ? ', 줄 규칙' : ''} |`);
+  L.push('| 양식의 성격 (Claude) | ?/15 | 약안·세안·공모 양식, 제출 규칙(블라인드·쪽수), 예시 글과 고정 안내문 구분 |');
+  const zero = s.rows.filter(r => r[1] === 0).map(r => r[0]);
+  L.push('', `85점 이상이고 0점 항목이 없으면 지도안을 쓴다.${zero.length ? ` 지금 0점: ${zero.join(', ')}.` : ''}${s.auto < 70 ? ' 자동 점수가 70 아래라 판단 점수를 다 받아도 모자란다: 처음 보는 칸·짝이 애매한 칸을 먼저 여쭙는다.' : ''}`);
   return L.join('\n') + '\n';
 }
 
@@ -326,12 +423,15 @@ function draftQuestions(a, kind) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
-  const vals = new Set(['-o', '--json', '--draft', '--kind'].map(opt).filter(Boolean));
+  const vals = new Set(['-o', '--json', '--draft', '--kind', '--conf'].map(opt).filter(Boolean));
   const file = a.find(x => !x.startsWith('-') && !vals.has(x));
   if (!file) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 9).join('\n')); process.exit(2); }
   if (/\.hwp$/i.test(file)) { console.error('.hwp는 먼저 사본으로 바꿉니다: python hwp2hwpx.py 원본.hwp 사본.hwpx'); process.exit(2); }
   try {
-    const r = analyze(file), kind = opt('--kind') || r.kind, md = report(r, kind);
+    const conf = opt('--conf') && fs.existsSync(opt('--conf')) ? JSON.parse(fs.readFileSync(opt('--conf'), 'utf8')) : {};
+    const rules = path.join(path.dirname(file), '규칙.md'); // 등록된 양식이면 규칙.md가 줄 규칙을 알려 준다
+    if (!conf.rules && fs.existsSync(rules)) conf.rules = rules;
+    const r = analyze(file, conf), kind = opt('--kind') || r.kind, md = report(r, kind);
     if (opt('-o')) fs.writeFileSync(opt('-o'), md); else process.stdout.write(md);
     if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify({ ...r, has: [...r.has], proc: r.proc && { ...r.proc, table: r.proc.table.n, inner: r.proc.inner.map(t => t.n) }, missing: missing(r, kind) }, null, 1));
     if (opt('--draft')) {
