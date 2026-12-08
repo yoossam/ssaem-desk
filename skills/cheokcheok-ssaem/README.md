@@ -87,6 +87,8 @@ cp -r claude-skills/skills/cheokcheok-ssaem ~/.claude/skills/
 node ~/.claude/skills/cheokcheok-ssaem/scripts/setup-renderer.js
 ```
 
+**클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 척척쌤이 켜집니다(저장소의 `.claude/skills/cheokcheok-ssaem`이 이 폴더를 가리킴). 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/cheokcheok-ssaem/scripts/setup-renderer.js`로 준비합니다(Claude가 필요할 때 실행).
+
 - 필요한 것: Node.js 18 이상 (외부 패키지 없음). 윈도에서는 `~/.claude/skills/`가 `C:\Users\<이름>\.claude\skills\`입니다.
 - `setup-renderer.js`가 파이썬을 못 찾으면: `PYTHON=<python.exe 경로> node setup-renderer.js`. 준비하지 않아도 스킬은 돌아가고, 쪽 그림과 `.hwp` 받기, PDF 붙임 자동 읽기만 건너뜁니다(PDF는 Claude가 쪽을 보고 읽어요).
 
