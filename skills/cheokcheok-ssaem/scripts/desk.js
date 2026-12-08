@@ -1,0 +1,262 @@
+#!/usr/bin/env node
+// 작업함: 선생님이 정한 폴더의 '넣는곳'에 파일을 넣으면, 새 파일만 찾아 종류를 알아보고 첫 단계를 해 둔다 (Node 18+).
+//
+//   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·결과·학교정보.md) + 이 폴더를 기억
+//   node desk.js scan [작업함 폴더] [--today 2027. 3. 12.] [--quiet]
+//                                                   새 파일 확인 → 결과/<날짜>_<이름>/에 첫 단계 결과, 오늘_확인.md, 할일.md
+//   node desk.js done "<할 일 일부>" [작업함]     끝낸 할 일 지우기
+//   node desk.js where                              기억한 작업함 폴더
+//
+// 작업함 모양:
+//   <작업함>/넣는곳/      받은 공문, 작년 문서, 양식, PDF 붙임, 메모(.txt)를 넣는 곳 (원본은 건드리지 않는다)
+//   <작업함>/결과/        파일마다 <날짜>_<이름>/ 폴더. 읽은 결과, 틀, 만든 .hwpx가 여기에 쌓인다
+//   <작업함>/학교정보.md  학교 이름·교장·부서·주소·학급 수 등. 틀에 미리 채운다(모르는 칸은 비워 둠)
+//   <작업함>/오늘_확인.md 마지막 확인에서 찾은 새 파일과 다음 단계
+//   <작업함>/할일.md      받은 공문들의 할 일을 기한 차례로 모은 목록(지난 것 표시)
+//   <작업함>/.척척쌤/     확인한 파일 목록(다시 보지 않으려고)
+//
+// 알아보는 종류와 첫 단계:
+//   받은 공문(수신·제목이 있고 보낸 곳이 우리 학교가 아님) → inbox.js: 할 일 표 + 회신·계획서·통신문 틀
+//   작년 문서(.hwpx/.hwp, 기준 해가 올해 만들 학년도보다 앞)  → renew.js: 새해 맞춤 초안 + 점검표 (.hwp는 사본 .hwpx를 결과 폴더에)
+//   그 밖의 PDF                                               → pdf-read.py: 내용 md 초벌
+//   그 밖의 한글 파일                                         → 양식·참고 문서(Claude가 열어 보고 양식이면 양식 이해 점수 관문)
+//   메모(.txt/.md)                                            → 메모(틀의 재료)
+//   그 밖(그림·엑셀 등)                                       → 참고
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+
+const CONF = path.join(os.homedir(), '.cheokcheok', 'config.json');
+const WD = '일월화수목금토';
+const SUB = { in: '넣는곳', out: '결과', state: '.척척쌤' };
+
+const loadConf = () => { try { return JSON.parse(fs.readFileSync(CONF, 'utf8')); } catch { return {}; } };
+const saveConf = c => { fs.mkdirSync(path.dirname(CONF), { recursive: true }); fs.writeFileSync(CONF, JSON.stringify(c, null, 1)); };
+const ymd = d => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+const fmtD = d => `${d.getUTCFullYear()}. ${d.getUTCMonth() + 1}. ${d.getUTCDate()}.(${WD[d.getUTCDay()]})`;
+function parseToday(s) {
+  if (!s) { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); }
+  const m = s.match(/(20\d\d)\D+(\d{1,2})\D+(\d{1,2})/); if (!m) throw new Error(`--today를 읽지 못함: ${s}`);
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+}
+// 올해 만들 학년도: 3~10월은 지금 학년도, 11~2월은 다음 학년도(계획을 미리 세우는 때)
+function targetYear(today) {
+  const y = today.getUTCFullYear(), m = today.getUTCMonth() + 1;
+  const school = m >= 3 ? y : y - 1;
+  return m >= 11 || m <= 2 ? school + 1 : school;
+}
+
+const SCHOOL_TPL = `# 학교 정보
+
+척척쌤이 틀을 미리 채울 때 쓴다. 아는 것만 적고, 모르는 칸은 비워 둔다(비운 칸은 문서에 ○로 남는다).
+학생 개인정보(이름, 연락처)는 적지 않는다.
+
+학교:
+교장:
+교감:
+주소:
+전화:
+누리집:
+교육지원청:
+학급 수:
+학생 수:
+담당 부서:
+담당자:
+`;
+
+function init(dir) {
+  dir = path.resolve(dir);
+  for (const s of [SUB.in, SUB.out, SUB.state]) fs.mkdirSync(path.join(dir, s), { recursive: true });
+  const info = path.join(dir, '학교정보.md');
+  if (!fs.existsSync(info)) fs.writeFileSync(info, SCHOOL_TPL);
+  const readme = path.join(dir, '읽어주세요.md');
+  if (!fs.existsSync(readme)) fs.writeFileSync(readme, [
+    '# 척척쌤 작업함', '',
+    '1. 받은 공문, 작년 문서, 학교 양식, PDF 붙임, 메모를 `넣는곳` 폴더에 넣습니다.',
+    '2. Claude에게 "작업함 확인해 줘"라고 합니다.',
+    '3. 새 파일마다 `결과/<날짜>_<이름>/` 폴더가 생기고, 무엇을 할지 `오늘_확인.md`에 정리됩니다. 받은 공문의 기한은 `할일.md`에 모입니다.',
+    '4. 만든 한글 파일도 그 결과 폴더에 저장됩니다. 넣은 원본은 고치지 않습니다.', '',
+    '`학교정보.md`에 학교 이름 등을 한 번 적어 두면 틀에 미리 채워집니다.', ''].join('\n'));
+  const c = loadConf(); c.desk = dir; saveConf(c);
+  return dir;
+}
+
+function schoolInfo(dir) {
+  const f = path.join(dir, '학교정보.md');
+  if (!fs.existsSync(f)) return {};
+  const out = {};
+  for (const l of fs.readFileSync(f, 'utf8').split('\n')) { const m = l.match(/^([^#:\n]{1,12}):\s*(.+)$/); if (m && m[2].trim()) out[m[1].trim()] = m[2].trim(); }
+  return out;
+}
+
+const fileKey = f => { const st = fs.statSync(f); return crypto.createHash('sha1').update(`${path.basename(f)}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16); };
+function walk(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || e.name.startsWith('~$')) continue;          // 숨김, 한글·오피스 임시 파일
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(p)); else out.push(p);
+  }
+  return out;
+}
+function python(mod) {
+  const SK = path.join(__dirname, '..');
+  for (const p of [path.join(SK, '.renderer', 'py', 'bin', 'python'), path.join(SK, '.renderer', 'py', 'Scripts', 'python.exe'), process.env.PYTHON, 'python3', 'python']) {
+    if (p && spawnSync(p, ['-c', `import ${mod}`], { encoding: 'utf8' }).status === 0) return p;
+  }
+  return null;
+}
+const quietly = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
+
+// 파일 하나: 종류를 알아보고 첫 단계
+function handle(file, outDir, ctx) {
+  const ext = path.extname(file).toLowerCase();
+  const name = path.basename(file);
+  const r = { 파일: name, 종류: '참고', 다음: '', 할일: [], 결과: path.relative(ctx.dir, outDir) };
+  const inbox = require('./inbox');
+  // 1) 글을 뽑아 받은 공문인지 본다
+  let lines = null;
+  if (['.pdf', '.hwpx', '.hwp', '.txt', '.md'].includes(ext)) {
+    try { lines = inbox.textOf(file); } catch (e) { r.오류 = e.message; }
+  }
+  const school = ctx.info.학교 || '';
+  if (lines) {
+    const doc = inbox.read(lines);
+    const mine = school && (doc.기관 || '').replace(/\s/g, '').includes(school.replace(/\s/g, ''));
+    const internal = /내부\s*결재/.test(doc.수신 || '');
+    if (doc.수신 && doc.제목 && !mine && !internal) {
+      fs.mkdirSync(outDir, { recursive: true });
+      const res = inbox.run(file, outDir, { today: ctx.todayStr, school });
+      r.종류 = '받은 공문';
+      r.제목 = res.doc.제목;
+      r.할일 = res.ts.map(t => ({ 할일: t.할일, 기한: t.기한 ? ymd(t.기한) : null, 만들문서: t.만들문서, 공문: res.doc.제목, 결과: r.결과 }));
+      r.다음 = `할 일 표를 보이고 만들 문서를 고르게 한다(틀: ${res.made.filter(m => m.startsWith('틀_')).join(', ') || '없음'})`;
+      return r;
+    }
+  }
+  // 2) 한글 파일: 작년 문서인지 본다
+  if (ext === '.hwpx' || ext === '.hwp') {
+    let hwpx = file;
+    if (ext === '.hwp') {
+      const py = python('hwpx');
+      if (!py) { r.종류 = '한글(.hwp)'; r.다음 = '.hwp를 읽을 도구가 없음: setup-renderer.js로 준비하거나 한글에서 .hwpx로 저장'; return r; }
+      fs.mkdirSync(outDir, { recursive: true });
+      hwpx = path.join(outDir, path.basename(file, ext) + '_사본.hwpx');
+      if (spawnSync(py, [path.join(__dirname, 'hwp2hwpx.py'), file, hwpx], { encoding: 'utf8' }).status !== 0) { r.종류 = '한글(.hwp)'; r.다음 = '.hwp 변환 실패: 한글에서 .hwpx로 저장해 넣어 달라고 한다'; return r; }
+    }
+    const renew = require('./renew');
+    const texts = lines || inbox.textOf(hwpx);
+    const base = renew.baseYear(texts);
+    if (base && base < ctx.target) {
+      fs.mkdirSync(outDir, { recursive: true });
+      const res = quietly(() => renew.run(hwpx, outDir, { to: ctx.target }));
+      r.종류 = `작년 문서(${base} → ${ctx.target})`;
+      const ask = res.flags.filter(f => ['쉬는 날', '없는 날'].includes(f.kind)).length + res.facts.length;
+      r.다음 = `새해_점검.md의 확인할 것 ${ask}곳을 묻고 새해_변경.txt로 apply (원본: ${ext === '.hwp' ? path.basename(hwpx) : '넣는곳의 파일'})`;
+      return r;
+    }
+    r.종류 = '한글 문서(양식·참고)';
+    r.다음 = '열어 보고 빈 칸이 많은 양식이면 양식 이해 점수 관문(analyze-form.js), 아니면 무엇을 할지 묻는다';
+    return r;
+  }
+  if (ext === '.pdf') {
+    const py = python('pdfplumber');
+    if (py) {
+      fs.mkdirSync(outDir, { recursive: true });
+      const p = spawnSync(py, [path.join(__dirname, 'pdf-read.py'), file, outDir], { encoding: 'utf8' });
+      r.종류 = 'PDF 붙임';
+      r.다음 = p.status === 0 ? 'PDF읽기.md를 보고 무엇으로 만들지 묻는다(PDF에서.md)' : 'PDF 읽기 실패: 쪽을 보고 읽는다';
+    } else { r.종류 = 'PDF 붙임'; r.다음 = 'PDF 읽기 도구가 없음: Claude가 쪽을 보고 읽는다(setup-renderer.js로 준비 가능)'; }
+    return r;
+  }
+  if (ext === '.txt' || ext === '.md') { r.종류 = '메모'; r.다음 = '무슨 문서의 메모인지 보고 틀을 채운다'; return r; }
+  r.다음 = '참고 자료로 두고, 필요하면 Claude가 열어 본다';
+  return r;
+}
+
+function scan(dir, opt = {}) {
+  dir = path.resolve(dir || loadConf().desk || '');
+  if (!dir || !fs.existsSync(path.join(dir, SUB.in))) throw new Error(`작업함을 찾지 못함: ${dir || '(없음)'} — 'node desk.js init <폴더>'로 먼저 만든다`);
+  const today = parseToday(opt.today);
+  const ctx = { dir, today, todayStr: fmtD(today), target: targetYear(today), info: schoolInfo(dir) };
+  const stateF = path.join(dir, SUB.state, '확인목록.json');
+  const state = fs.existsSync(stateF) ? JSON.parse(fs.readFileSync(stateF, 'utf8')) : { files: {}, tasks: [] };
+  const found = [];
+  for (const f of walk(path.join(dir, SUB.in))) {
+    const key = fileKey(f);
+    if (state.files[key]) continue;
+    const base = path.basename(f, path.extname(f)).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+    const outDir = path.join(dir, SUB.out, `${ymd(today)}_${base}`);
+    let r;
+    try { r = handle(f, outDir, ctx); } catch (e) { r = { 파일: path.basename(f), 종류: '읽기 실패', 다음: e.message, 할일: [], 결과: '' }; }
+    state.files[key] = { 파일: path.relative(dir, f), 확인: ymd(today), 종류: r.종류, 결과: r.결과 };
+    // 같은 공문을 두 번 넣었으면(PDF와 한글 등) 할 일은 한 번만
+    const same = state.tasks.some(t => r.할일.length && t.공문 === r.할일[0].공문);
+    if (same) r.다음 = `같은 공문이 이미 작업함에 있음(할 일은 한 번만 셈). ${r.다음}`;
+    else state.tasks.push(...r.할일);
+    found.push(r);
+  }
+  fs.mkdirSync(path.join(dir, SUB.state), { recursive: true });
+  fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
+
+  // 오늘_확인.md
+  const L = [`# 작업함 확인: ${fmtD(today)}`, '', `- 작업함: ${dir}`, `- 올해 만들 학년도: ${ctx.target}학년도`,
+    `- 학교 정보: ${ctx.info.학교 ? ctx.info.학교 : '없음(학교정보.md를 채우면 틀에 미리 들어감)'}`, ''];
+  if (!found.length) L.push('새 파일이 없습니다.');
+  else {
+    L.push(`## 새 파일 ${found.length}개`, '', '| 파일 | 종류 | 다음 단계 | 결과 폴더 |', '|---|---|---|---|',
+      ...found.map(r => `| ${r.파일} | ${r.종류}${r.제목 ? `: ${r.제목}` : ''} | ${r.다음}${r.오류 ? ` (${r.오류})` : ''} | ${r.결과 || '-'} |`), '');
+  }
+  fs.writeFileSync(path.join(dir, '오늘_확인.md'), L.join('\n') + '\n');
+
+  // 할일.md: 모든 받은 공문의 할 일, 기한 차례
+  const dd = d => { if (!d) return ''; const n = Math.round((new Date(d + 'T00:00:00Z') - today) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? '오늘' : `지남(${-n}일)`; };
+  const tasks = state.tasks.filter(t => !t.끝).sort((a, b) => (a.기한 || '9999') < (b.기한 || '9999') ? -1 : 1);
+  fs.writeFileSync(path.join(dir, '할일.md'), [`# 할 일 (받은 공문에서, ${fmtD(today)} 기준)`, '',
+    '| 기한 | 남은 날 | 할 일 | 만들 문서 | 공문 | 결과 폴더 |', '|---|---|---|---|---|---|',
+    ...tasks.map(t => `| ${t.기한 ? t.기한.replace(/-0?/g, '. ').replace(/$/, '.') : '-'} | ${dd(t.기한)} | ${t.할일} | ${t.만들문서.join(', ')} | ${t.공문 || ''} | ${t.결과} |`),
+    '', `끝낸 할 일은 "○○ 끝났어"라고 하면 지웁니다(node desk.js done "<할 일>").`, ''].join('\n'));
+  return { dir, found, tasks, today, ctx };
+}
+
+if (require.main === module) {
+  const a = process.argv.slice(2);
+  const take = k => { const i = a.indexOf(k); if (i < 0) return undefined; const v = a[i + 1]; a.splice(i, 2); return v; };
+  const today = take('--today'), quiet = a.includes('--quiet');
+  const pos = a.filter(x => !x.startsWith('--'));
+  try {
+    if (pos[0] === 'init' && pos[1]) {
+      const d = init(pos[1]);
+      console.log(`작업함을 만들었습니다: ${d}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
+    } else if (pos[0] === 'scan') {
+      const r = scan(pos[1], { today });
+      if (quiet && !r.found.length) process.exit(0);
+      console.log(`작업함 확인 (${fmtD(r.today)}): 새 파일 ${r.found.length}개`);
+      for (const f of r.found) console.log(`  - ${f.파일}: ${f.종류}${f.제목 ? ` — ${f.제목}` : ''}\n      → ${f.다음}`);
+      const left = t => (new Date(t.기한 + 'T00:00:00Z') - r.today) / 864e5;
+      const soon = r.tasks.filter(t => t.기한 && left(t) >= 0 && left(t) <= 7), past = r.tasks.filter(t => t.기한 && left(t) < 0);
+      if (soon.length) console.log(`  기한 7일 안: ${soon.map(t => `${t.할일}(${t.기한})`).join(', ')}`);
+      if (past.length) console.log(`  기한 지난 할 일 ${past.length}개: ${past.map(t => t.할일).join(', ')} (끝났으면 done으로 지움)`);
+      console.log(`  → ${path.join(r.dir, '오늘_확인.md')}, ${path.join(r.dir, '할일.md')}`);
+    } else if (pos[0] === 'done' && pos[1]) {
+      const hit = done(pos[2], pos[1]);
+      console.log(hit.length ? `끝냄: ${hit.map(t => t.할일).join(', ')} (다음 확인 때 할일.md에서 빠짐)` : `'${pos[1]}'에 맞는 할 일이 없음`);
+    } else if (pos[0] === 'where') {
+      console.log(loadConf().desk || '기억한 작업함이 없습니다. node desk.js init <폴더>');
+    } else { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 26).join('\n')); process.exitCode = 2; }
+  } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
+}
+function done(dir, what) {
+  dir = path.resolve(dir || loadConf().desk || '');
+  const stateF = path.join(dir, SUB.state, '확인목록.json');
+  const state = JSON.parse(fs.readFileSync(stateF, 'utf8'));
+  let hit = state.tasks.filter(t => !t.끝 && t.할일.includes(what));
+  if (!hit.length) hit = state.tasks.filter(t => !t.끝 && (t.공문 || '').includes(what));      // 공문 제목으로 그 공문의 할 일 모두
+  hit.forEach(t => { t.끝 = true; });
+  fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
+  return hit;
+}
+module.exports = { done, init, scan, handle, targetYear, schoolInfo };
