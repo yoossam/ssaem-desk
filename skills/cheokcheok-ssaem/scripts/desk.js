@@ -2,6 +2,7 @@
 // 작업함: 선생님이 정한 폴더의 '넣는곳'에 파일을 넣으면, 새 파일만 찾아 종류를 알아보고 첫 단계를 해 둔다 (Node 18+).
 //
 //   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·문서·샘플/<종류>·학교정보.md) + 이 폴더를 기억
+//   node desk.js init --desktop [이름]              바탕화면에 '척척쌤작업함' 만들기(윈도 OneDrive 바탕 화면도 찾음)
 //   node desk.js scan [작업함 폴더] [--today 2027. 3. 12.] [--quiet]
 //                                                   새 파일 확인 → 문서/<날짜>_<종류>_<제목>/에 첫 단계 결과, 오늘_확인.md, 할일.md
 //   node desk.js done "<할 일 일부>" [작업함]     끝낸 할 일 지우기
@@ -73,6 +74,22 @@ const SCHOOL_TPL = `# 학교 정보
 담당자:
 `;
 
+// 바탕화면 폴더: 윈도는 OneDrive로 옮겨졌을 수 있어(…\\OneDrive\\바탕 화면) 운영체제에 묻는다
+function desktopDir() {
+  const os = require('os');
+  if (process.platform === 'win32') {
+    const r = spawnSync('powershell', ['-NoProfile', '-Command', "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Desktop')"], { encoding: 'utf8' });
+    const p = (r.stdout || '').trim();
+    if (r.status === 0 && p && fs.existsSync(p)) return p;
+    for (const c of [path.join(os.homedir(), 'OneDrive', '바탕 화면'), path.join(os.homedir(), 'OneDrive', 'Desktop'), path.join(os.homedir(), 'Desktop')]) if (fs.existsSync(c)) return c;
+  } else {
+    const r = spawnSync('xdg-user-dir', ['DESKTOP'], { encoding: 'utf8' });
+    const p = (r.stdout || '').trim();
+    if (r.status === 0 && p && p !== os.homedir() && fs.existsSync(p)) return p;
+    for (const c of [path.join(os.homedir(), 'Desktop'), path.join(os.homedir(), '바탕화면')]) if (fs.existsSync(c)) return c;
+  }
+  return path.join(os.homedir(), 'Desktop');
+}
 function init(dir) {
   dir = path.resolve(dir);
   for (const s of [SUB.in, SUB.out, SUB.state, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
@@ -238,8 +255,8 @@ if (require.main === module) {
   const today = take('--today'), quiet = a.includes('--quiet'), sampleArg = take('--sample'), deskArg = take('--desk');
   const pos = a.filter(x => !x.startsWith('--'));
   try {
-    if (pos[0] === 'init' && pos[1]) {
-      const d = init(pos[1]);
+    if (pos[0] === 'init' && (pos[1] || a.includes('--desktop'))) {
+      const d = init(a.includes('--desktop') ? path.join(desktopDir(), pos[1] || '척척쌤작업함') : pos[1]);
       console.log(`작업함을 만들었습니다: ${d}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
     } else if (pos[0] === 'scan') {
       const r = scan(pos[1], { today });
