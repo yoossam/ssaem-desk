@@ -2,7 +2,7 @@
 //
 // 샘플 서랍  <작업함>/샘플/<종류>/   종류: 기안문 | 계획서 | 지도안 | 가정통신문 (하위 폴더 이름으로 종류를 정한다. 그 밖은 글로 짐작)
 //   - 선생님이 전에 쓴 좋은 문서를 넣어 둔다(.hwpx .hwp .pdf .txt). 새 문서를 만들 때 가장 비슷한 샘플을 찾아 참조한다.
-//   - 목록은 <작업함>/.척척쌤/샘플목록.json에 두고(파일이 바뀌면 다시 읽음), 사람이 보는 목록은 <작업함>/샘플/샘플목록.md.
+//   - 목록은 <작업함>/.쌤데스크/샘플목록.json에 두고(파일이 바뀌면 다시 읽음), 사람이 보는 목록은 <작업함>/샘플/샘플목록.md.
 //   - 종류마다 <작업함>/샘플/<종류>/형식.md: 샘플들의 모양과 짜임(글꼴·번호 차례·날짜 표기·두문·결문·늘 쓰는 문구) 분석(form-profile.js).
 //
 // 건 폴더    <작업함>/문서/<날짜>_<종류>_<제목>/
@@ -82,7 +82,7 @@ function walk(dir) {
 }
 function indexSamples(desk) {
   const root = path.join(desk, '샘플');
-  const cacheF = path.join(desk, '.척척쌤', '샘플목록.json');
+  const cacheF = path.join(require('./home').stateDir(desk), '샘플목록.json');
   const cache = fs.existsSync(cacheF) ? JSON.parse(fs.readFileSync(cacheF, 'utf8')) : {};
   const inbox = require('./inbox');
   const renew = require('./renew');
@@ -135,7 +135,7 @@ function pick(desk, kind, query, n = 3) {
 }
 
 // ---------------------------------------------------------------- 건 폴더
-const casesF = desk => path.join(desk, '.척척쌤', '건목록.json');
+const casesF = desk => path.join(require('./home').stateDir(desk), '건목록.json');
 const loadCases = desk => (fs.existsSync(casesF(desk)) ? JSON.parse(fs.readFileSync(casesF(desk), 'utf8')) : []);
 function saveCases(desk, cases) {
   fs.mkdirSync(path.dirname(casesF(desk)), { recursive: true });

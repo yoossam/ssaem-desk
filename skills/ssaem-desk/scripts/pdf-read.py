@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PDF 붙임을 읽어 척척쌤의 내용 md 꼴로 옮긴다 (pdfplumber 필요: setup-renderer.js가 .renderer/py에 넣는다).
+"""PDF 붙임을 읽어 쌤데스크의 내용 md 꼴로 옮긴다 (pdfplumber 필요: setup-renderer.js가 .renderer/py에 넣는다).
 
   python3 pdf-read.py <붙임.pdf> <작업폴더>
 

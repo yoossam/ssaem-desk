@@ -69,7 +69,7 @@ function rotateIfNeeded(file) {
   const { python } = require('./py');
   const py = python('PIL');
   if (!py) return null;
-  const out = path.join(os.tmpdir(), `cheokcheok_${process.pid}_${path.basename(file)}`);
+  const out = path.join(os.tmpdir(), `ssaem-desk_${process.pid}_${path.basename(file)}`);
   const r = require('child_process').spawnSync(py, ['-c',
     'import sys;from PIL import Image,ImageOps;im=ImageOps.exif_transpose(Image.open(sys.argv[1]));im=im.convert("RGB") if im.mode not in ("RGB","L") else im;im.save(sys.argv[2],"JPEG",quality=92)', file, out]);
   return r.status === 0 && fs.existsSync(out) ? out : null;

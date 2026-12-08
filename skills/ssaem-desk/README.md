@@ -1,12 +1,14 @@
-# 척척쌤 (cheokcheok-ssaem) — 학교 문서 비서
+# 쌤데스크 (ssaem-desk) — 선생님 책상 하나에서 공문서부터 교수·학습 과정안까지
 
 **작년 문서, 받은 공문, 받은 양식, PDF 붙임, 메모에서 출발해, 몇 마디 대화로 학교가 받는 형식 그대로의 한글 문서를. 모르는 건 ○로.**
 
-> 📘 **처음이시면 [사용법 (선생님용)](사용법.md)부터 보세요.** 설치, 작업함 만들기, 공문 처리부터 결과 보고·캘린더까지 예시와 함께, 어디까지 자동으로 되는지 정리했습니다.
+> 📘 **처음이시면 [사용 설명서](사용법.md)부터 보세요.** 설치, 작업함 만들기, 공문 처리부터 결과 보고·캘린더까지 예시와 함께, 얼마나 편해지는지(편의성 점수표)와 어디까지 자동으로 되는지 정리했습니다.
+>
+> 예전 이름은 **척척쌤**입니다. 쓰시던 작업함과 설정은 그대로 이어집니다.
 
-초등 교사가 자주 쓰는 **교수·학습 과정안(지도안), 학교 계획서, 공문서(기안문·가정통신문)**를 한글 파일(.hwpx)로 만들어 주는 Claude 스킬입니다. 선생님은 문서를 빈 종이에서 쓰기보다 작년 파일을 고쳐 쓰고, 받은 양식을 채웁니다. 척척쌤도 거기서 시작합니다.
+초등 교사가 자주 쓰는 **교수·학습 과정안(지도안), 학교 계획서, 공문서(기안문·가정통신문)**를 한글 파일(.hwpx)로 만들어 주는 Claude 스킬입니다. 선생님은 문서를 빈 종이에서 쓰기보다 작년 파일을 고쳐 쓰고, 받은 양식을 채웁니다. 쌤데스크도 거기서 시작합니다.
 
-| 가지고 계신 것 | 척척쌤이 하는 일 |
+| 가지고 계신 것 | 쌤데스크가 하는 일 |
 |---|---|
 | **작년 문서** (계획서, 기안문, 가정통신문, 지도안) | 연도·날짜·요일을 올해로 맞추고(마지막 주 금요일 같은 요일 규칙, 2월 말일, 주말·공휴일 점검), 사람 수·예산·담당자처럼 바뀌었을 사실만 여쭙니다. 표·그림·글자 모양은 그대로 |
 | **받은 공문** (PDF, 한글 파일, 복사한 글) | 무엇을 언제까지 어떻게 내야 하는지 할 일 표(D-day)로 정리하고, 필요한 문서(회신 기안, 계획서, 가정통신문)의 틀을 공문 내용으로 미리 채웁니다. 기한·기안 올릴 날·운영 기간은 일정표와 구글 캘린더로. 공문 한 건은 폴더 하나에서 결과 보고까지 |
@@ -69,7 +71,7 @@
 컴퓨터에 폴더 하나를 작업함으로 정해 두세요("작업함 만들어 줘").
 
 ```
-척척쌤작업함/
+쌤데스크/
 ├── 넣는곳/          받은 공문, 작년 문서, 양식, PDF 붙임, 메모를 여기에 넣어요
 ├── 샘플/            학교에서 쓰던 좋은 문서를 종류별로 넣어 두세요
 │   ├── 기안문/  계획서/  지도안/  가정통신문/
@@ -113,7 +115,7 @@
 - **정정·연기 공문**이 오면 같은 일의 날짜를 고치고 바뀐 기록을 남깁니다.
 - "○○ 냈어" 하시면 그 일과 기안 일정이 함께 끝납니다.
 
-Claude에 **구글 캘린더 연결**(claude.ai 설정 → 커넥터)을 켜 두시면 일정이 캘린더에 들어갑니다. 기한은 그날 아침 일정으로 3일 전·전날·당일 알림이 오고, 기한이 바뀌면 그 일정을 고치고, 끝나면 제목에 ✅가 붙습니다. 어느 캘린더에 넣을지(기본 캘린더나 '학교 업무' 같은 캘린더)는 처음 한 번 여쭙니다. 연결이 없으면 `척척쌤일정.ics`를 캘린더 앱에서 가져오시면 됩니다.
+Claude에 **구글 캘린더 연결**(claude.ai 설정 → 커넥터)을 켜 두시면 일정이 캘린더에 들어갑니다. 기한은 그날 아침 일정으로 3일 전·전날·당일 알림이 오고, 기한이 바뀌면 그 일정을 고치고, 끝나면 제목에 ✅가 붙습니다. 어느 캘린더에 넣을지(기본 캘린더나 '학교 업무' 같은 캘린더)는 처음 한 번 여쭙니다. 연결이 없으면 `쌤데스크일정.ics`를 캘린더 앱에서 가져오시면 됩니다.
 
 ## 5. 처음부터 만들 때: 틀 → 준비 점검 → 빈 곳만 묻기 → 만들기
 
@@ -132,25 +134,25 @@ Claude에 **구글 캘린더 연결**(claude.ai 설정 → 커넥터)을 켜 두
 
 ## 6. 설치: Claude Code, Codex, Gemini CLI, Claude 앱 어디서나
 
-척척쌤은 Agent Skills 형식(`SKILL.md` + 스크립트)이라 어느 에이전트나 같은 폴더를 그대로 읽습니다. 각 앱 안에서 한두 줄로 설치합니다.
+쌤데스크는 Agent Skills 형식(`SKILL.md` + 스크립트)이라 어느 에이전트나 같은 폴더를 그대로 읽습니다. 각 앱 안에서 한두 줄로 설치합니다.
 
 | 앱 | 설치 (앱 안에서) | 쓰는 법 |
 |---|---|---|
-| **Claude Code** (터미널, 데스크톱 앱의 Code) | `/plugin marketplace add yoossam/claude-skills` 다음 `/plugin install cheokcheok-ssaem@cheokcheok` | 그냥 부탁. 업데이트는 `/plugin` 메뉴에서 |
-| **Codex** (CLI·IDE·앱) | `$skill-installer https://github.com/yoossam/claude-skills/tree/main/skills/cheokcheok-ssaem` | Codex를 다시 시작하고 그냥 부탁, 또는 `$cheokcheok-ssaem` |
+| **Claude Code** (터미널, 데스크톱 앱의 Code) | `/plugin marketplace add yoossam/claude-skills` 다음 `/plugin install ssaem-desk@ssaem-desk` | 그냥 부탁. 업데이트는 `/plugin` 메뉴에서 |
+| **Codex** (CLI·IDE·앱) | `$skill-installer https://github.com/yoossam/claude-skills/tree/main/skills/ssaem-desk` | Codex를 다시 시작하고 그냥 부탁, 또는 `$ssaem-desk` |
 | **Gemini CLI** | 터미널에서 `gemini extensions install https://github.com/yoossam/claude-skills` | 다시 시작하고 `/skills list`로 확인, 처음 쓸 때 허락 |
-| **Claude 앱** (claude.ai 채팅, 데스크톱·모바일) | `cheokcheok-ssaem.zip`을 설정 → 기능 → 스킬에 올리기 | 코드 실행을 켜고 그냥 부탁. 파일은 채팅에 첨부 |
+| **Claude 앱** (claude.ai 채팅, 데스크톱·모바일) | `ssaem-desk.zip`을 설정 → 기능 → 스킬에 올리기 | 코드 실행을 켜고 그냥 부탁. 파일은 채팅에 첨부 |
 
 - 공개 저장소라 GitHub 로그인 없이 위 한 줄로 설치합니다.
-- **ZIP 만들기**: `node scripts/install.js --zip`이 `cheokcheok-ssaem.zip`을 만듭니다(설명 그림은 빼고 0.4MB).
-- **한 번에 여러 에이전트**: 저장소를 받아 `node claude-skills/skills/cheokcheok-ssaem/scripts/install.js`를 돌리면, 컴퓨터에 있는 Claude Code·Codex·Gemini CLI를 찾아 스킬 폴더(`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/skills`)에 한꺼번에 넣고 렌더러도 받습니다. 고르려면 `--for claude,codex,gemini`, 지우려면 `--remove`. 업데이트는 `git pull` 뒤 다시 돌립니다.
-- **렌더러(선택)**: 쪽 그림·`.hwp` 받기·PDF 자동 읽기 도구는 처음 필요할 때 에이전트가 `setup-renderer.js`로 한 번 받습니다(몇 분). `~/.cheokcheok/renderer`에 생겨 모든 앱이 함께 쓰고, 스킬을 업데이트해도 남습니다.
-- **저장소 폴더를 그대로 열 때**: Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾습니다. 설치하지 않아도 켜집니다.
-- **작업함은 함께 씁니다**: 어느 앱에서 "작업함 만들어 줘"를 해도 `~/.cheokcheok/config.json`에 기억됩니다. 오늘은 Claude Code로, 내일은 Codex로 해도 같은 작업함·샘플·문서 목록을 씁니다(Claude 앱 채팅은 내 컴퓨터 폴더를 못 보므로 작업함 없이 첨부로).
+- **ZIP 만들기**: `node scripts/install.js --zip`이 `ssaem-desk.zip`을 만듭니다(설명 그림은 빼고 0.4MB).
+- **한 번에 여러 에이전트**: 저장소를 받아 `node claude-skills/skills/ssaem-desk/scripts/install.js`를 돌리면, 컴퓨터에 있는 Claude Code·Codex·Gemini CLI를 찾아 스킬 폴더(`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/skills`)에 한꺼번에 넣고 렌더러도 받습니다. 고르려면 `--for claude,codex,gemini`, 지우려면 `--remove`. 업데이트는 `git pull` 뒤 다시 돌립니다.
+- **렌더러(선택)**: 쪽 그림·`.hwp` 받기·PDF 자동 읽기 도구는 처음 필요할 때 에이전트가 `setup-renderer.js`로 한 번 받습니다(몇 분). `~/.ssaem-desk/renderer`에 생겨 모든 앱이 함께 쓰고, 스킬을 업데이트해도 남습니다.
+- **저장소 폴더를 그대로 열 때**: Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 쌤데스크를 찾습니다. 설치하지 않아도 켜집니다.
+- **작업함은 함께 씁니다**: 어느 앱에서 "작업함 만들어 줘"를 해도 `~/.ssaem-desk/config.json`에 기억됩니다. 오늘은 Claude Code로, 내일은 Codex로 해도 같은 작업함·샘플·문서 목록을 씁니다(Claude 앱 채팅은 내 컴퓨터 폴더를 못 보므로 작업함 없이 첨부로).
 - 묻는 방식: 선택 단추가 있는 앱은 단추로, 없는 앱은 "1A 2B"처럼 번호와 글자로 답하게 묻습니다.
 - 윈도에서는 `~`가 `C:\Users\<이름>`입니다.
 
-**클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 척척쌤이 켜집니다. 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/cheokcheok-ssaem/scripts/setup-renderer.js`로 준비합니다(에이전트가 필요할 때 실행).
+**클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 쌤데스크가 켜집니다. 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/ssaem-desk/scripts/setup-renderer.js`로 준비합니다(에이전트가 필요할 때 실행).
 
 - 필요한 것: Node.js 18 이상 (외부 패키지 없음). 렌더러는 선택이며 npm과 파이썬 3.10 이상을 씁니다.
 - 렌더러가 파이썬을 못 찾으면: `PYTHON=<python.exe 경로> node setup-renderer.js --shared`. 준비하지 않아도 스킬은 돌아가고, 쪽 그림과 `.hwp` 받기, PDF 붙임 자동 읽기만 건너뜁니다(PDF는 에이전트가 쪽을 보고 읽어요). `node scripts/py.js --where`로 렌더러가 어디 있는지 봅니다.
@@ -180,7 +182,7 @@ Claude Code에서 평소처럼 말하면 스킬이 켜집니다.
 ### 파일 구성
 
 ```
-cheokcheok-ssaem/
+ssaem-desk/
 ├── SKILL.md                    Claude가 읽는 길잡이 (문서별 경로, 틀 흐름, 양식 이해 점수 관문)
 ├── README.md                   이 문서
 ├── assets/base.hwpx            계획서·공문서의 바탕 hwpx (hangeul-gosu template/)
@@ -233,7 +235,7 @@ cheokcheok-ssaem/
 
 ```bash
 # 작업함
-node desk.js init ~/문서/척척쌤작업함                    # 처음 한 번
+node desk.js init ~/문서/쌤데스크                    # 처음 한 번
 node desk.js scan                                        # 새 파일 확인 → 건 폴더, 오늘_확인.md, 할일.md
 node desk.js samples                                     # 샘플 서랍 읽기 → 샘플/샘플목록.md
 node desk.js new 계획서 "2028학년도 독서 교육 운영 계획"     # 건 폴더 + 틀 + 비슷한 샘플(바탕 사본)
@@ -249,7 +251,7 @@ node case.js report <건 폴더>                              # 결과 보고 md
 node case.js status <건 폴더>                              # 진행.md
 
 # 일정·캘린더
-node schedule.js add 공문.hwpx [--case <건 폴더>]           # 공문의 날짜 → 일정.json, 일정.md, 척척쌤일정.ics
+node schedule.js add 공문.hwpx [--case <건 폴더>]           # 공문의 날짜 → 일정.json, 일정.md, 쌤데스크일정.ics
 node schedule.js list                                     # 일정표 다시 쓰기
 node schedule.js cal-plan                                 # 캘린더에 넣을·고칠 일정(JSON, 에이전트가 실행)
 node schedule.js synced <id> <eventId> [calendarId]       # 넣은 일정 기억
@@ -394,7 +396,7 @@ node scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx        # 렌더러의 파�
 
 ## 10. 앞으로
 
-척척쌤은 '선생님이 덜 묻고 덜 고치게, 학교가 받는 형식에 더 맞게'를 기준으로 늘립니다.
+쌤데스크는 '선생님이 덜 묻고 덜 고치게, 학교가 받는 형식에 더 맞게'를 기준으로 늘립니다.
 
 1. ~~작년 문서 바꿔 쓰기를 모든 문서로~~ (됨: `renew.js`, 부분 바꾸기)
 2. ~~받은 공문에서 시작하기~~ (됨: `inbox.js`, 할 일 표와 회신·계획서·통신문 틀)

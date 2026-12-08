@@ -6,9 +6,9 @@
 //   node py.js --where                              렌더러 폴더와 파이썬 경로 보이기
 //
 // 렌더러 폴더(.renderer)는 다음 차례로 찾는다:
-//   1. 환경 변수 CHEOKCHEOK_RENDERER
+//   1. 환경 변수 SSAEM_DESK_RENDERER
 //   2. 이 스킬 폴더의 .renderer (있으면)
-//   3. 없으면 ~/.cheokcheok/renderer — setup-renderer.js가 여기 만들고, Claude Code 플러그인·Codex·Gemini 사본이 함께 쓴다
+//   3. 없으면 ~/.ssaem-desk/renderer — setup-renderer.js가 여기 만들고, Claude Code 플러그인·Codex·Gemini 사본이 함께 쓴다
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -16,9 +16,10 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const SKILL = path.join(__dirname, '..');
-const SHARED = path.join(os.homedir(), '.cheokcheok', 'renderer');
+const SHARED = path.join(require('./home').HOME_DIR, 'renderer');
 function rendererDir() {
-  if (process.env.CHEOKCHEOK_RENDERER) return path.resolve(process.env.CHEOKCHEOK_RENDERER);
+  const env = process.env.SSAEM_DESK_RENDERER || process.env.CHEOKCHEOK_RENDERER;   // 옛 이름도 받는다
+  if (env) return path.resolve(env);
   const own = path.join(SKILL, '.renderer');
   if (fs.existsSync(own)) return own;
   return SHARED;   // 없으면 공용 자리에 만든다(플러그인·확장 사본은 업데이트 때 통째로 바뀌므로)

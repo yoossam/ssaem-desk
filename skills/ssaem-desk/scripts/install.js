@@ -1,27 +1,27 @@
 #!/usr/bin/env node
-// 척척쌤 설치: Claude Code, Codex, Gemini CLI 어디서나 쓰도록 스킬을 각 에이전트의 스킬 폴더에 넣는다 (Node 18+, 윈도·맥·리눅스).
+// 쌤데스크 설치: Claude Code, Codex, Gemini CLI 어디서나 쓰도록 스킬을 각 에이전트의 스킬 폴더에 넣는다 (Node 18+, 윈도·맥·리눅스).
 //
 //   node install.js                       이 컴퓨터에 있는 에이전트를 찾아 모두 설치 (없으면 셋 다)
 //   node install.js --for claude,codex    고른 에이전트만 (claude | codex | gemini | agents | all)
 //   node install.js --no-renderer         쪽 그림·.hwp·PDF 도구(렌더러) 준비를 건너뛴다
 //   node install.js --remove              설치한 사본을 지운다 (작업함·렌더러는 남긴다)
-//   node install.js --zip [cheokcheok-ssaem.zip]   Claude 앱(설정 → 기능 → 스킬)에 올릴 ZIP 만들기 (파이썬 3 필요)
+//   node install.js --zip [ssaem-desk.zip]   Claude 앱(설정 → 기능 → 스킬)에 올릴 ZIP 만들기 (파이썬 3 필요)
 //
 // 넣는 곳 (모두 같은 SKILL.md 형식을 읽는다):
-//   claude  ~/.claude/skills/cheokcheok-ssaem    Claude Code (터미널, 데스크톱 앱의 Code)
-//   codex   ~/.codex/skills/cheokcheok-ssaem     OpenAI Codex CLI·IDE
-//   gemini  ~/.gemini/skills/cheokcheok-ssaem    Google Gemini CLI
-//   agents  ~/.agents/skills/cheokcheok-ssaem    그 밖에 Agent Skills를 읽는 도구(공용 자리)
+//   claude  ~/.claude/skills/ssaem-desk    Claude Code (터미널, 데스크톱 앱의 Code)
+//   codex   ~/.codex/skills/ssaem-desk     OpenAI Codex CLI·IDE
+//   gemini  ~/.gemini/skills/ssaem-desk    Google Gemini CLI
+//   agents  ~/.agents/skills/ssaem-desk    그 밖에 Agent Skills를 읽는 도구(공용 자리)
 //
-// 렌더러(@rhwp/core, playwright-core, python-hwpx, pdfplumber)는 ~/.cheokcheok/renderer 에 한 번만 받아
-// 모든 사본이 함께 쓴다(scripts/py.js가 찾는다). 작업함 설정(~/.cheokcheok/config.json)도 함께 쓴다.
+// 렌더러(@rhwp/core, playwright-core, python-hwpx, pdfplumber)는 ~/.ssaem-desk/renderer 에 한 번만 받아
+// 모든 사본이 함께 쓴다(scripts/py.js가 찾는다). 작업함 설정(~/.ssaem-desk/config.json)도 함께 쓴다.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const NAME = 'cheokcheok-ssaem';
+const { NAME, OLD_NAME } = require('./home');
 const SRC = path.join(__dirname, '..');
 const HOME = os.homedir();
 const AGENTS = {
@@ -60,7 +60,7 @@ function pick(arg) {
 }
 const HOW = {
   claude: 'Claude Code를 새로 열고 "작년 계획서 올해 것으로 바꿔 줘"처럼 부탁하면 된다(/skills 로 확인).',
-  codex: 'Codex를 다시 시작하고 그냥 부탁하거나, $cheokcheok-ssaem 로 부른다(/skills 로 확인).',
+  codex: 'Codex를 다시 시작하고 그냥 부탁하거나, $ssaem-desk 로 부른다(/skills 로 확인).',
   gemini: 'Gemini CLI를 다시 시작하고 /skills list 로 확인한 뒤 부탁한다. 처음 쓸 때 스킬 사용을 허락해 달라고 묻는다.',
   agents: 'Agent Skills(~/.agents/skills)를 읽는 도구에서 쓴다.',
 };
@@ -70,7 +70,7 @@ function main() {
   const val = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
   if (a.includes('--zip')) {
     const out = path.resolve(val('--zip') && !val('--zip').startsWith('--') ? val('--zip') : `${NAME}.zip`);
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cheokcheok-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ssaem-desk-'));
     copyDir(SRC, path.join(tmp, NAME));
     for (const d of ['docs', 'third_party']) fs.rmSync(path.join(tmp, NAME, d), { recursive: true, force: true });   // 설명 그림은 빼서 가볍게
     const py = ['python3', 'python', 'py'].find(c => spawnSync(c, ['-c', 'pass']).status === 0);
@@ -83,16 +83,23 @@ function main() {
   }
   const which = pick(val('--for'));
   if (a.includes('--remove')) {
-    for (const k of which) { const d = AGENTS[k].dir; if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); console.log(`지움: ${AGENTS[k].label} ${d}`); } }
+    for (const k of which) for (const d of [AGENTS[k].dir, path.join(path.dirname(AGENTS[k].dir), OLD_NAME)]) if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); console.log(`지움: ${AGENTS[k].label} ${d}`); }
     return;
   }
   const [major] = process.versions.node.split('.').map(Number);
-  if (major < 18) console.log(`주의: Node ${process.versions.node} — 척척쌤 스크립트는 Node 18 이상이 필요하다.`);
-  console.log(`척척쌤 설치 (${which.map(k => AGENTS[k].label).join(', ')})`);
+  if (major < 18) console.log(`주의: Node ${process.versions.node} — 쌤데스크 스크립트는 Node 18 이상이 필요하다.`);
+  console.log(`쌤데스크 설치 (${which.map(k => AGENTS[k].label).join(', ')})`);
   for (const k of which) {
     const d = AGENTS[k].dir;
     if (path.resolve(d) === path.resolve(SRC)) { console.log(`  ${AGENTS[k].label}: 이미 이 자리에서 돌리는 중 → 건너뜀`); continue; }
+    const old = path.join(path.dirname(d), OLD_NAME);   // 옛 이름(척척쌤) 사본: 두 스킬이 함께 켜지지 않게 지운다
     clear(d);
+    if (fs.existsSync(old)) {
+      const oldR = path.join(old, '.renderer'), newR = path.join(d, '.renderer');
+      if (fs.existsSync(oldR) && !fs.existsSync(newR)) { fs.mkdirSync(d, { recursive: true }); fs.renameSync(oldR, newR); }   // 옛 사본 안의 렌더러는 옮겨 쓴다
+      fs.rmSync(old, { recursive: true, force: true });
+      console.log(`  ${AGENTS[k].label}: 옛 척척쌤(${OLD_NAME}) 지움`);
+    }
     copyDir(SRC, d);
     console.log(`  ${AGENTS[k].label}: ${d}`);
   }

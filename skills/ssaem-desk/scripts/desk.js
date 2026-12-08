@@ -2,7 +2,7 @@
 // 작업함: 선생님이 정한 폴더의 '넣는곳'에 파일을 넣으면, 새 파일만 찾아 종류를 알아보고 첫 단계를 해 둔다 (Node 18+).
 //
 //   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·문서·샘플/<종류>·학교정보.md) + 이 폴더를 기억
-//   node desk.js init --desktop [이름]              바탕화면에 '척척쌤작업함' 만들기(윈도 OneDrive 바탕 화면도 찾음)
+//   node desk.js init --desktop [이름]              바탕화면에 '쌤데스크' 만들기(윈도 OneDrive 바탕 화면도 찾음)
 //   node desk.js scan [작업함 폴더] [--today 2027. 3. 12.] [--quiet]
 //                                                   새 파일 확인 → 문서/<날짜>_<종류>_<제목>/에 첫 단계 결과, 오늘_확인.md, 할일.md
 //   node desk.js done "<할 일 일부>" [작업함]     끝낸 할 일 지우기
@@ -20,7 +20,7 @@
 //   <작업함>/학교정보.md  학교 이름·교장·부서·주소·학급 수 등. 틀에 미리 채운다(모르는 칸은 비워 둠)
 //   <작업함>/오늘_확인.md 마지막 확인에서 찾은 새 파일과 다음 단계
 //   <작업함>/할일.md      받은 공문들의 할 일을 기한 차례로 모은 목록(지난 것 표시)
-//   <작업함>/.척척쌤/     확인한 파일 목록(다시 보지 않으려고)
+//   <작업함>/.쌤데스크/     확인한 파일 목록(다시 보지 않으려고)
 //
 // 알아보는 종류와 첫 단계:
 //   받은 공문(수신·제목이 있고 보낸 곳이 우리 학교가 아님) → inbox.js: 할 일 표 + 회신·계획서·통신문 틀
@@ -36,9 +36,10 @@ const os = require('os');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 
-const CONF = path.join(os.homedir(), '.cheokcheok', 'config.json');
+const H = require('./home');
+const CONF = H.CONF;
 const WD = '일월화수목금토';
-const SUB = { in: '넣는곳', out: '문서', samples: '샘플', state: '.척척쌤' };
+const SUB = { in: '넣는곳', out: '문서', samples: '샘플', state: H.STATE };
 const S = require('./samples');
 const SCH = require('./schedule');
 
@@ -60,7 +61,7 @@ function targetYear(today) {
 
 const SCHOOL_TPL = `# 학교 정보
 
-척척쌤이 틀을 미리 채울 때 쓴다. 아는 것만 적고, 모르는 칸은 비워 둔다(비운 칸은 문서에 ○로 남는다).
+쌤데스크가 틀을 미리 채울 때 쓴다. 아는 것만 적고, 모르는 칸은 비워 둔다(비운 칸은 문서에 ○로 남는다).
 학생 개인정보(이름, 연락처)는 적지 않는다.
 
 학교:
@@ -94,12 +95,13 @@ function desktopDir() {
 }
 function init(dir) {
   dir = path.resolve(dir);
-  for (const s of [SUB.in, SUB.out, SUB.state, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
+  fs.mkdirSync(H.stateDir(dir), { recursive: true });   // 옛 작업함(.척척쌤)이면 그대로
+  for (const s of [SUB.in, SUB.out, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
   const info = path.join(dir, '학교정보.md');
   if (!fs.existsSync(info)) fs.writeFileSync(info, SCHOOL_TPL);
   const readme = path.join(dir, '읽어주세요.md');
   if (!fs.existsSync(readme)) fs.writeFileSync(readme, [
-    '# 척척쌤 작업함', '',
+    '# 쌤데스크 작업함', '',
     '1. 받은 공문, 작년 문서, 학교 양식, PDF 붙임, 메모를 `넣는곳` 폴더에 넣습니다.',
     '2. Claude에게 "작업함 확인해 줘"라고 합니다.',
     '3. 새 파일마다 `문서/<날짜>_<종류>_<이름>/` 건 폴더가 생기고, 무엇을 할지 `오늘_확인.md`에 정리됩니다. 받은 공문의 기한은 `할일.md`에 모입니다.',
@@ -203,7 +205,7 @@ function scan(dir, opt = {}) {
   if (!dir || !fs.existsSync(path.join(dir, SUB.in))) throw new Error(`작업함을 찾지 못함: ${dir || '(없음)'} — 'node desk.js init <폴더>'로 먼저 만든다`);
   const today = parseToday(opt.today);
   const ctx = { dir, today, todayStr: fmtD(today), target: targetYear(today), info: schoolInfo(dir) };
-  const stateF = path.join(dir, SUB.state, '확인목록.json');
+  const stateF = path.join(H.stateDir(dir), '확인목록.json');
   const state = fs.existsSync(stateF) ? JSON.parse(fs.readFileSync(stateF, 'utf8')) : { files: {}, tasks: [] };
   const found = [];
   for (const f of walk(path.join(dir, SUB.in))) {
@@ -242,10 +244,10 @@ function scan(dir, opt = {}) {
     else state.tasks.push(...r.할일);
     found.push(r);
   }
-  fs.mkdirSync(path.join(dir, SUB.state), { recursive: true });
+  fs.mkdirSync(H.stateDir(dir), { recursive: true });
   fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
   found.forEach(r => { delete r._doc; delete r._ts; });
-  // 일정.md·척척쌤일정.ics, 캘린더에 넣을 일정
+  // 일정.md·쌤데스크일정.ics, 캘린더에 넣을 일정
   let cal = { ops: [] };
   try { SCH.views(dir, { today: ymd(today) }); cal = SCH.calPlan(dir, { today: ymd(today) }); } catch (e) { /* 일정 없음 */ }
 
@@ -276,7 +278,7 @@ if (require.main === module) {
   const pos = a.filter(x => !x.startsWith('--'));
   try {
     if (pos[0] === 'init' && (pos[1] || a.includes('--desktop'))) {
-      const d = init(a.includes('--desktop') ? path.join(desktopDir(), pos[1] || '척척쌤작업함') : pos[1]);
+      const d = init(a.includes('--desktop') ? path.join(desktopDir(), pos[1] || '쌤데스크') : pos[1]);
       console.log(`작업함을 만들었습니다: ${d}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
     } else if (pos[0] === 'scan') {
       const r = scan(pos[1], { today });
@@ -324,7 +326,7 @@ if (require.main === module) {
 }
 function done(dir, what) {
   dir = path.resolve(dir || loadConf().desk || '');
-  const stateF = path.join(dir, SUB.state, '확인목록.json');
+  const stateF = path.join(H.stateDir(dir), '확인목록.json');
   const state = JSON.parse(fs.readFileSync(stateF, 'utf8'));
   let hit = state.tasks.filter(t => !t.끝 && t.할일.includes(what));
   if (!hit.length) hit = state.tasks.filter(t => !t.끝 && (t.공문 || '').includes(what));      // 공문 제목으로 그 공문의 할 일 모두

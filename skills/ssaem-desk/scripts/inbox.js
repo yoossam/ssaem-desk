@@ -27,7 +27,7 @@ function textOf(file) {
   if (ext === '.txt' || ext === '.md') {
     let s = fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n');
     const fm = s.match(/^---\n([\s\S]*?)\n---\n?/);
-    if (fm) {             // 척척쌤 내용 md: 머리 값을 공문 줄 꼴로
+    if (fm) {             // 쌤데스크 내용 md: 머리 값을 공문 줄 꼴로
       const head = fm[1].split('\n').map(l => l.match(/^([^:#]+):\s*(.*)$/)).filter(Boolean)
         .map(([, k, v]) => [k.trim(), v.replace(/^\[|\]$/g, '').trim()]);
       const get = k => (head.find(h => h[0] === k) || [])[1] || '';

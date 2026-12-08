@@ -3,7 +3,7 @@
 // Node 18+, 외부 패키지 없음. 작업함(desk.js)이 공문을 받을 때마다 부른다.
 //
 //   node schedule.js add <공문 파일> [--case <건 폴더>] [--desk <작업함>] [--today 2027-03-02]
-//   node schedule.js list [--desk …]          일정.md(이번 주·이번 달·다가오는 것·지난 것)와 척척쌤일정.ics를 다시 쓴다
+//   node schedule.js list [--desk …]          일정.md(이번 주·이번 달·다가오는 것·지난 것)와 쌤데스크일정.ics를 다시 쓴다
 //   node schedule.js cal-plan [--desk …]      캘린더에 넣을·고칠 일정을 JSON으로(에이전트가 캘린더 연결로 실행)
 //   node schedule.js synced <id> <eventId> [calendarId]   캘린더에 넣은 일정 번호를 기억(다음에 고칠 때 씀)
 //   node schedule.js done <찾을 말>           끝냄(캘린더 일정 제목 앞에 ✅)
@@ -11,9 +11,9 @@
 //   node schedule.js calendar ["학교 업무" <calendarId>] | --off   넣을 캘린더를 정함(없으면 기본 캘린더)
 //
 // 작업함 파일:
-//   .척척쌤/일정.json    일정 원본(공문마다 묶음, 캘린더 일정 번호)
+//   .쌤데스크/일정.json    일정 원본(공문마다 묶음, 캘린더 일정 번호)
 //   일정.md             사람이 보는 일정표
-//   척척쌤일정.ics       캘린더 앱에 가져오는 파일(캘린더 연결이 없을 때)
+//   쌤데스크일정.ics       캘린더 앱에 가져오는 파일(캘린더 연결이 없을 때)
 //
 // 학교정보.md에서 읽는 값(없으면 기본값): '기안 여유: 2'(제출 기한 몇 업무일 전에 기안), '알림 시각: 08:40'
 'use strict';
@@ -23,7 +23,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const WD = '일월화수목금토';
-const CONF = path.join(os.homedir(), '.cheokcheok', 'config.json');
+const CONF = require('./home').CONF;
 const loadConf = () => { try { return JSON.parse(fs.readFileSync(CONF, 'utf8')); } catch { return {}; } };
 const saveConf = c => { fs.mkdirSync(path.dirname(CONF), { recursive: true }); fs.writeFileSync(CONF, JSON.stringify(c, null, 1)); };
 
@@ -117,7 +117,7 @@ function workdaysBefore(s, n) {
 }
 
 // ---------------------------------------------------------------- 저장
-const fileOf = desk => path.join(desk, '.척척쌤', '일정.json');
+const fileOf = desk => path.join(require('./home').stateDir(desk), '일정.json');
 function load(desk) { try { return JSON.parse(fs.readFileSync(fileOf(desk), 'utf8')); } catch { return { 공문: [], items: [] }; } }
 function save(desk, st) { fs.mkdirSync(path.dirname(fileOf(desk)), { recursive: true }); fs.writeFileSync(fileOf(desk), JSON.stringify(st, null, 1)); }
 const hid = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
@@ -218,7 +218,7 @@ function eventOf(desk, st, x, si) {
     `근거: ${x.line}`,
     x.바뀜 && x.바뀜.length ? `바뀜: ${x.바뀜.map(b => `${b.전} → (${b.까닭})`).join('; ')}` : null,
     g.건 ? `건 폴더: ${g.건}` : null,
-    `척척쌤 일정 #${x.id}`,
+    `쌤데스크 일정 #${x.id}`,
   ].filter(Boolean).join('\n');
   const timed = ['제출', '보고', '신청', '기안'].includes(x.kind);
   const plus = (t, min) => { const [h, m] = t.split(':').map(Number), d = new Date(Date.UTC(2000, 0, 1, h, m + min)); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
@@ -285,17 +285,17 @@ function views(desk, opt = {}) {
   if (!live.length) L.push('남은 일정이 없습니다.', '');
   const c = loadConf().calendar;
   L.push(`- 기안 올리는 날은 제출 기한 ${parseInt(si['기안 여유'], 10) || 2}업무일 전입니다(학교정보.md의 '기안 여유'로 바꿈). 공휴일은 참고용이라 학교 학사 일정과 다를 수 있습니다.`,
-    `- 캘린더: ${c ? (c.off ? '넣지 않음' : `'${c.name}'`) : '기본 캘린더'}. 캘린더 연결이 없으면 척척쌤일정.ics를 캘린더 앱에서 가져오면 됩니다.`, '');
+    `- 캘린더: ${c ? (c.off ? '넣지 않음' : `'${c.name}'`) : '기본 캘린더'}. 캘린더 연결이 없으면 쌤데스크일정.ics를 캘린더 앱에서 가져오면 됩니다.`, '');
   fs.writeFileSync(path.join(desk, '일정.md'), L.join('\n'));
   // ics: 끝나지 않은 일정만
   const esc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const fold = l => { const b = Buffer.from(l, 'utf8'); if (b.length <= 74) return l; const out = []; let cur = ''; for (const ch of l) { if (Buffer.byteLength(cur + ch) > 73) { out.push(cur); cur = ' ' + ch; } else cur += ch; } out.push(cur); return out.join('\r\n'); };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const I = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//cheokcheok-ssaem//schedule//KO', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:척척쌤 학교 업무', 'X-WR-TIMEZONE:Asia/Seoul',
+  const I = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ssaem-desk//schedule//KO', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:쌤데스크 학교 업무', 'X-WR-TIMEZONE:Asia/Seoul',
     'BEGIN:VTIMEZONE', 'TZID:Asia/Seoul', 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:KST', 'END:STANDARD', 'END:VTIMEZONE'];
   for (const x of live.filter(now)) {
     const ev = eventOf(desk, st, x, si), dt = s => s.replace(/[-:]/g, '');
-    I.push('BEGIN:VEVENT', `UID:${x.id}@cheokcheok`, `DTSTAMP:${stamp}`,
+    I.push('BEGIN:VEVENT', `UID:${x.id}@ssaem-desk`, `DTSTAMP:${stamp}`,
       ev.allDay ? `DTSTART;VALUE=DATE:${dt(x.date)}` : `DTSTART;TZID=Asia/Seoul:${dt(ev.startTime)}`,
       ev.allDay ? `DTEND;VALUE=DATE:${dt(addDays(x.end || x.date, 1))}` : `DTEND;TZID=Asia/Seoul:${dt(ev.endTime)}`,
       `SUMMARY:${esc(ev.summary)}`, `DESCRIPTION:${esc(ev.description)}`, 'TRANSP:TRANSPARENT');
@@ -303,7 +303,7 @@ function views(desk, opt = {}) {
     I.push('END:VEVENT');
   }
   I.push('END:VCALENDAR');
-  fs.writeFileSync(path.join(desk, '척척쌤일정.ics'), I.map(fold).join('\r\n') + '\r\n');
+  fs.writeFileSync(path.join(desk, '쌤데스크일정.ics'), I.map(fold).join('\r\n') + '\r\n');
   return { live, today };
 }
 
@@ -327,7 +327,7 @@ if (require.main === module) {
       for (const x of [...r.added, ...r.changed]) console.log(`  - [${x.kind}] ${x.what}: ${kdY(x.date)}${x.end ? `~${kd(x.end)}` : ''}`);
     } else if (pos[0] === 'list') {
       const r = views(desk, { today });
-      console.log(`남은 일정 ${r.live.length}개 → ${path.join(desk, '일정.md')}, ${path.join(desk, '척척쌤일정.ics')}`);
+      console.log(`남은 일정 ${r.live.length}개 → ${path.join(desk, '일정.md')}, ${path.join(desk, '쌤데스크일정.ics')}`);
       for (const x of r.live.slice(0, 10)) console.log(`  - ${kd(x.date)}${x.end ? `~${kd(x.end)}` : ''} [${x.kind}] ${x.what}`);
     } else if (pos[0] === 'cal-plan') {
       console.log(JSON.stringify(calPlan(desk, { today }), null, 1));
