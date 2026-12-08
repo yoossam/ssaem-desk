@@ -14,6 +14,8 @@
 //   1. 가. 1) 가) (1) (가)  공문 항목 기호(위계 차례)
 //   | 머리 | 머리 |  표(첫 줄이 머리 줄, |---| 줄은 건너뜀, 칸 안 줄바꿈은 <br>)
 //   > 글             옅은 바탕 상자(요약·알림)
+//   [체계도]         다음 빈 줄까지 "이름: 글" 줄들(| 칸, ; 항목). 비전 → 목표 → 과제 → 세부 → 기대 효과
+//   [추진 일정 3~2]  다음 빈 줄까지 "추진 내용 | 하는 달(3~5, 9) | 비고" 줄들. 월별 막대표
 //   [쪽 나눔]        다음 내용을 새 쪽에서 시작
 //   [자르는 선]      가정통신문 회신서 위 자르는 선
 //   **굵게**         줄 안 굵게
@@ -204,6 +206,39 @@ const BULLETS = ['□', '○', '-', '·'];
 const NUMS = [   // 공문 항목 기호의 위계(시행규칙 제2조): 1. 가. 1) 가) (1) (가) ① ㉮
   [/^(\d{1,2}\.)\s+/, 1], [/^([가-하]\.)\s+/, 2], [/^(\d{1,2}\))\s+/, 3], [/^([가-하]\))\s+/, 4],
   [/^(\(\d{1,2}\))\s+/, 5], [/^(\([가-하]\))\s+/, 6], [/^([①-⑳])\s*/, 7], [/^([㉮-㉻])\s*/, 8]];
+// [추진 일정 3~2]: '추진 내용 | 하는 달 | 비고' 줄들. 하는 달은 '3~12', '4~6, 9~11', '6, 11'처럼(11~2처럼 해를 넘겨도 된다)
+const monthSpan = (a, b) => { const o = []; let m = a; for (let k = 0; k < 12; k++) { o.push(m); if (m === b) break; m = m % 12 + 1; } return o; };
+function parseMonths(spec) {
+  const out = [];
+  for (const part of String(spec).split(/[,，]/)) {
+    const m = part.replace(/월/g, '').trim().match(/^(\d{1,2})(?:\s*[~∼-]\s*(\d{1,2}))?$/);
+    if (!m) continue;
+    for (const x of m[2] ? monthSpan(+m[1], +m[2]) : [+m[1]]) if (x >= 1 && x <= 12 && !out.includes(x)) out.push(x);
+  }
+  return out;
+}
+function parseGantt(range, body) {
+  const rows = body.map(l => l.replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim()))
+    .filter(r => r.length >= 2 && !/^:?-{2,}:?$/.test(r[0]))
+    .map(r => ({ task: r[0], months: parseMonths(r[1]), note: r[2] || '' }));
+  let months = range ? parseMonths(range) : [];
+  if (months.length < 2) {   // 범위를 안 주면 학년도(3월~2월) 차례로, 쓰인 달의 처음부터 끝까지
+    const order = monthSpan(3, 2), used = order.filter(m => rows.some(r => r.months.includes(m)));
+    months = used.length ? order.slice(order.indexOf(used[0]), order.indexOf(used[used.length - 1]) + 1) : order;
+  }
+  return { months, rows };
+}
+// [체계도]: '이름: 글' 줄들. 글을 |로 나누면 칸(과제)이 되고, 칸 안을 ;로 나누면 · 항목이 된다
+function parseSystem(body) {
+  return body.map(l => {
+    const m = l.match(/^([^:：|]{1,12})[:：]\s*(.*)$/);
+    const name = m ? m[1].trim() : '';
+    const rest = m ? m[2] : l;
+    const parts = rest.split('|').map(x => x.trim());
+    if (parts.length === 1 && !parts[0].includes(';')) return { name, text: parts[0] };
+    return { name, cells: parts.map(x => (x.includes(';') ? x.split(';').map(y => y.trim()).filter(Boolean) : x)) };
+  });
+}
 function blocks(lines) {
   const out = [];
   let i = 0;
@@ -219,6 +254,16 @@ function blocks(lines) {
         i++;
       }
       out.push({ t: 'table', rows });
+      continue;
+    }
+    let g;
+    if ((g = s.match(/^\[(추진 ?일정|일정표|체계도)\s*([^\]]*)\]$/))) {
+      // 다음 빈 줄까지가 한 덩어리
+      const body = [];
+      i++;
+      while (i < lines.length && lines[i].trim()) body.push(lines[i++].trim());
+      if (g[1] === '체계도') out.push({ t: 'system', rows: parseSystem(body) });
+      else out.push({ t: 'gantt', ...parseGantt(g[2].trim(), body) });
       continue;
     }
     i++;
@@ -422,6 +467,9 @@ function box(d, b) {
   const edge = ['SOLID', 0.25, C.line];
   d.table([d.W], [[{ paras, bf: d.H.bf({ fill: C.tint, l: edge, r: edge, t: edge, b: edge }), margin: [4, 4, 2.4, 2.4], va: 'CENTER' }]], [h], { prev: 2, next: 2 });
 }
+// 쪽을 넘겨 나뉘는 표(글자처럼 취급하지 않음)는 한 쪽에 다 못 들어갈 만큼 긴 표에만 쓴다.
+// 짧은 표까지 그렇게 두면 표가 통째로 다음 쪽으로 밀릴 때 쪽 그림 렌더러가 뒤 내용을 표 위에 겹쳐 그린다.
+const long = hs => hs.reduce((a, x) => a + x, 0) > 120;
 function dataTable(d, b) {
   const { Z, L, C } = d;
   const rows = b.rows;
@@ -455,7 +503,108 @@ function dataTable(d, b) {
     heights.push(+Math.max(head ? 7.5 : 7, h).toFixed(2));
     return cells;
   });
-  d.table(cols, out, heights, { flow: rows.length > 3, repeat: rows.length > 3, prev: d.gapTop(1.5), next: 1.5 });
+  d.table(cols, out, heights, { flow: long(heights), repeat: long(heights), prev: d.gapTop(1.5), next: 1.5 });
+}
+// 색 섞기: tint는 흰색 쪽으로 k만큼, shade는 검정 쪽으로 k만큼
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
+const tint = (c, k) => toHex(hex(c).map(v => v + (255 - v) * k));
+const shade = (c, k) => toHex(hex(c).map(v => v * (1 - k)));
+
+// 추진 일정 막대표(hangeul-gosu blocks.gantt): 하는 달 칸을 옅은 주색으로 채워 막대처럼 잇는다
+function gantt(d, b) {
+  const { C, Z, L } = d;
+  if (!b.rows.length) return;
+  const months = b.months;
+  const size = Z.table - 0.4;
+  const hasNote = b.rows.some(r => r.note);
+  const taskW = Math.min(62, Math.max(38, ...b.rows.map(r => estMm(r.task, size) * 0.92 + 4)));
+  const noteW = hasNote ? Math.min(30, Math.max(16, ...b.rows.map(r => estMm(r.note, size - 0.4) * 0.92 + 3))) : 0;
+  const mw = +((d.W - taskW - noteW) / months.length).toFixed(2);
+  const cols = [taskW, ...months.map(() => mw)].concat(hasNote ? [noteW] : []);
+  cols[cols.length - 1] = +(d.W - cols.slice(0, -1).reduce((a, x) => a + x, 0)).toFixed(2);
+  const official = d.kind === '공문';
+  const hl = ['SOLID', 0.12, official ? '#000000' : C.line];
+  const hb = ['SOLID', 0.5, official ? '#000000' : C.ink];
+  const on = official ? '#BFBFBF' : tint(C.accent, 0.45);      // 흑백으로 찍어도 검은 덩어리가 되지 않게 옅게
+  const hcell = (t, cs = 1, rs = 1) => ({ paras: d.cellParas(t, { size, color: C.ink, font: F.head, align: 'CENTER', line: 110 }),
+    bf: d.H.bf({ fill: C.head, t: hb, b: ['SOLID', 0.2, official ? '#000000' : C.ink], l: hl }), cs, rs, margin: [0.3, 0.3, 0.4, 0.4] });
+  // 3월~2월 열두 달이면 머리를 1학기(3~8월)·2학기(9~2월) 두 줄로
+  const full = months.length === 12 && months[0] === 3;
+  const head = full
+    ? [[hcell('추진 내용', 1, 2), hcell('1학기', 6), hcell('2학기', 6)].concat(hasNote ? [hcell('비고', 1, 2)] : []), months.map(m => hcell(String(m)))]
+    : [[hcell('추진 내용'), ...months.map(m => hcell(String(m)))].concat(hasNote ? [hcell('비고')] : [])];
+  const body = b.rows.map((r, ri) => {
+    const bl = ri === b.rows.length - 1 ? hb : hl;      // 마지막 줄 아래는 굵은 선으로 닫는다
+    const row = [{ paras: d.cellParas(r.task, { size, color: C.text, font: L.font.table, align: 'LEFT', line: 120 }), bf: d.H.bf({ b: bl, l: hl }), margin: [1.4, 1.0, 0.4, 0.4] }];
+    months.forEach((m, j) => {
+      const act = r.months.includes(m);
+      const pb = act && j > 0 && r.months.includes(months[j - 1]);   // 앞 달과 이어지면 사이 선을 지워 막대 하나로
+      row.push({ paras: d.para('', { line: 100 }, { size: 1 }, { inCell: true }), bf: d.H.bf({ fill: act ? on : null, b: bl, l: pb ? null : hl }), margin: [0, 0, 0, 0] });
+    });
+    if (hasNote) row.push({ paras: d.cellParas(r.note, { size: size - 0.4, color: C.muted, font: L.font.table, align: 'CENTER', line: 115 }), bf: d.H.bf({ b: bl, l: hl }), margin: [0.6, 0.6, 0.3, 0.3] });
+    return row;
+  });
+  const rh = Math.max(size * PT * 1.25 + 1.6, 5.4);
+  const hs = head.map(() => 6).concat(b.rows.map(r => +Math.max(rh, d.lines(r.task, size, taskW - 2.4, 120, 0.9) + 0.8).toFixed(2)));
+  const rows = head.concat(body);
+  d.table(cols, rows, hs, { prev: d.gapTop(1.5), next: 1.5, flow: long(hs), repeat: long(hs) && !full });
+}
+
+// 체계도(hangeul-gosu blocks.system): 위에서 아래로 비전 → 목표 → 과제 → 세부 → 기대 효과, 줄 사이 ▼
+function system(d, b) {
+  const { C, Z, L } = d;
+  const rows = b.rows;
+  if (!rows.length) return;
+  const size = Z.table;
+  const labelW = 22;
+  const n = Math.max(1, ...rows.map(r => (r.cells ? r.cells.length : 1)));
+  const cw = +((d.W - labelW) / n).toFixed(2);
+  const cols = [labelW, ...Array(n - 1).fill(cw), +(d.W - labelW - cw * (n - 1)).toFixed(2)];
+  const official = d.kind === '공문';
+  const labFill = official ? '#404040' : C.ink;
+  const none = d.H.bf({});
+  const out = [], hs = [];
+  let firstList = true;
+  rows.forEach((r, ri) => {
+    if (ri) {
+      out.push([{ paras: d.para('', { line: 100 }, { size: 1 }, { inCell: true }), bf: none, margin: [0, 0, 0, 0] },
+        { paras: d.cellParas('▼', { size: 8, color: official ? '#808080' : tint(C.accent, 0.35), font: F.dotum, align: 'CENTER', line: 100 }), bf: none, cs: n, margin: [0, 0, 0, 0] }]);
+      hs.push(3.6);
+    }
+    const lab = { paras: d.cellParas(r.name || ' ', { size: size + 0.4, color: '#FFFFFF', font: F.head, align: 'CENTER', line: 118 }), bf: d.H.bf({ fill: labFill }), margin: [1, 1, 0.6, 0.6] };
+    if (!r.cells) {
+      const top = ri === 0, big = ri < 2;
+      const cz = size + (top ? 2.8 : big ? 1.6 : 0.4);
+      const edge = ['SOLID', top ? 0.6 : 0.3, big ? C.accent : C.line];
+      out.push([lab, { paras: d.cellParas(r.text, { size: cz, color: top ? shade(C.accent, 0.35) : C.ink, font: big ? F.head : L.font.table, align: 'CENTER', line: 128 }),
+        bf: d.H.bf({ fill: top ? tint(C.accent, 0.82) : big ? C.tint : null, l: edge, r: edge, t: edge, b: edge }), cs: n, margin: [3, 3, 1, 1] }]);
+      hs.push(+Math.max(d.lines(r.text, cz, d.W - labelW - 8, 128) + 3, top ? 9.6 : big ? 8 : 7).toFixed(2));
+      return;
+    }
+    const cells = [];
+    let h = 0;
+    const thin = ['SOLID', 0.2, C.line];
+    r.cells.forEach((x, j) => {
+      if (typeof x === 'string' && firstList) {   // 첫 칸 줄(과제 이름): 주색 바탕 흰 글자
+        const wl = j ? ['SOLID', 0.8, '#FFFFFF'] : null;
+        cells.push({ paras: d.cellParas(x, { size: size + 0.4, color: '#FFFFFF', font: F.head, align: 'CENTER', line: 125 }), bf: d.H.bf({ fill: C.accent, l: wl }), margin: [1.6, 1.6, 0.8, 0.8] });
+        h = Math.max(h, d.lines(x, size + 0.4, cw - 3.6, 125, 0.9) + 2);
+      } else if (typeof x === 'string') {          // 과제 열 아래 칸은 주색을 아주 옅게 깔아 열이 이어져 보이게
+        cells.push({ paras: d.cellParas(x, { size, color: C.text, font: L.font.table, align: 'CENTER', line: 130 }), bf: d.H.bf({ fill: tint(C.accent, 0.94), l: thin, r: thin, t: thin, b: thin }), margin: [1.6, 1.6, 0.8, 0.8] });
+        h = Math.max(h, d.lines(x, size, cw - 3.6, 130, 0.9) + 2);
+      } else {                                       // 항목 여럿: · 내어쓰기
+        const paras = x.map(y => d.para(`·⇥${y}`, { align: 'LEFT', line: L.line.table, first: 0, hang: 2.4, tab: 1 }, { size: size - 0.2, color: C.text, font: L.font.table }, { inCell: true })).join('');
+        cells.push({ paras, bf: d.H.bf({ fill: firstList ? null : tint(C.accent, 0.94), l: thin, r: thin, t: thin, b: thin }), va: 'TOP', margin: [1.8, 1.4, 1.2, 1.0] });
+        h = Math.max(h, x.reduce((a, y) => a + d.lines(y, size - 0.2, cw - 6, L.line.table, 0.9), 0) + 2.6);
+      }
+    });
+    if (r.cells.some(x => typeof x === 'string')) firstList = false;
+    if (cells.length < n) cells[cells.length - 1].cs = n - cells.length + 1;   // 칸이 모자라면 마지막 칸을 넓힌다(빈 칸을 남기지 않음)
+    out.push([lab, ...cells]);
+    hs.push(+Math.max(h, 7).toFixed(2));
+  });
+  d.table(cols, out, hs, { prev: d.gapTop(1.5), next: 1.5 });
 }
 function cut(d) {
   const { Z, C } = d;
@@ -481,7 +630,7 @@ function officialEnd(d, meta, lastBlock) {
       const endMark = i === att.length - 1 ? '  끝.' : '';
       d.add(d.para((i === 0 ? '붙임⇥' : '⇥') + num + a + endMark, { align: 'LEFT', line: 160, first: 0, hang: hw, prev: i === 0 ? 3 : 0, tab: 1 }, cpo));
     });
-  } else if (lastBlock === 'table') {
+  } else if (['table', 'gantt', 'system'].includes(lastBlock)) {
     d.add(d.para('  끝.', { align: 'LEFT', line: 160, prev: 1 }, cpo));
   } else {
     // 마지막 문단 끝에 두 칸 띄우고 끝.
@@ -506,6 +655,18 @@ function officialEnd(d, meta, lastBlock) {
 }
 
 // 에듀파인 붙여 넣기용 본문 글
+// [3,4,5,9] → '3~5월, 9월'
+function monthText(ms) {
+  const out = [];
+  let i = 0;
+  while (i < ms.length) {
+    let j = i;
+    while (j + 1 < ms.length && ms[j + 1] === ms[j] % 12 + 1) j++;
+    out.push(j > i ? `${ms[i]}~${ms[j]}월` : `${ms[i]}월`);
+    i = j + 1;
+  }
+  return out.join(', ');
+}
 function officialText(meta, bl) {
   const out = [];
   const ind = lv => '  '.repeat(Math.max(0, lv - 1));
@@ -516,6 +677,8 @@ function officialText(meta, bl) {
     else if (b.t === 'note') out.push('※ ' + b.text);
     else if (b.t === 'section' || b.t === 'chapter') out.push((b.num ? b.num + '. ' : '') + b.text);
     else if (b.t === 'box') out.push(...b.lines);
+    else if (b.t === 'gantt') { out.push(''); b.rows.forEach(r => out.push(`${r.task}\t${monthText(r.months)}${r.note ? '\t' + r.note : ''}`)); out.push(''); }
+    else if (b.t === 'system') b.rows.forEach(r => out.push(`${r.name}: ` + (r.cells ? r.cells.map(x => (Array.isArray(x) ? x.join(', ') : x)).join(' / ') : r.text)));
     else if (b.t === 'table') { out.push(''); b.rows.forEach(r => out.push(r.map(x => x.replace(/<br\s*\/?>/gi, ' ')).join('\t'))); out.push(''); }
   }
   const att = asList(meta.붙임);
@@ -523,7 +686,7 @@ function officialText(meta, bl) {
   if (att.length) {
     out.push('');
     att.forEach((a, i) => out.push((i === 0 ? '붙임  ' : '      ') + (att.length > 1 ? `${i + 1}. ` : '') + a + (i === att.length - 1 ? '  끝.' : '')));
-  } else if (bl.length && bl[bl.length - 1].t === 'table') out.push('  끝.');
+  } else if (bl.length && ['table', 'gantt', 'system'].includes(bl[bl.length - 1].t)) out.push('  끝.');
   else out[out.length - 1] += '  끝.';
   return out.join('\n') + '\n';
 }
@@ -614,7 +777,7 @@ function main() {
   let cutDone = false, closed = false;
   for (const b of bl) {
     if (b.t === 'cut' && kind === '가정통신문' && !closed) { closing(d, meta); closed = true; }
-    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable,
+    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable, gantt, system,
       break: () => { d.pendingBreak = true; }, cut: x => { cut(x); cutDone = true; } })[b.t](d, b);
   }
   if (kind === '가정통신문' && !closed) closing(d, meta);

@@ -64,7 +64,7 @@ cheokcheok-ssaem/
 ├── SKILL.md                       이 길잡이
 ├── scripts/
 │   ├── brief-check.js             틀 준비 점검 / 빈 틀 뼈대 (--skeleton)
-│   ├── make-doc.js                계획서·공문·가정통신문 새로 짜기 (+ 에듀파인 본문 .txt, 점검·표기 점검)
+│   ├── make-doc.js                계획서·공문·가정통신문 새로 짜기 (체계도·추진 일정 막대표 포함, 에듀파인 본문 .txt, 점검·표기 점검)
 │   ├── lesson-plan.js             지도안 ① 칸 채우기: blank / fill / extract / check
 │   ├── rewrite.js, align.js       지도안 ② 바꿔 쓰기: dump / apply, 과정 표 옆 칸 맞춤
 │   ├── analyze-form.js            처음 보는 양식 읽기 + 양식 이해 점수
