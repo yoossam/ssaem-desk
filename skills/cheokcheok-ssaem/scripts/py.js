@@ -8,8 +8,7 @@
 // 렌더러 폴더(.renderer)는 다음 차례로 찾는다:
 //   1. 환경 변수 CHEOKCHEOK_RENDERER
 //   2. 이 스킬 폴더의 .renderer (있으면)
-//   3. ~/.cheokcheok/renderer (있으면) — install.js가 Claude Code·Codex·Gemini 사본이 함께 쓰도록 여기 둔다
-//   4. 없으면 이 스킬 폴더의 .renderer (setup-renderer.js가 만들 곳)
+//   3. 없으면 ~/.cheokcheok/renderer — setup-renderer.js가 여기 만들고, Claude Code 플러그인·Codex·Gemini 사본이 함께 쓴다
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -22,8 +21,7 @@ function rendererDir() {
   if (process.env.CHEOKCHEOK_RENDERER) return path.resolve(process.env.CHEOKCHEOK_RENDERER);
   const own = path.join(SKILL, '.renderer');
   if (fs.existsSync(own)) return own;
-  if (fs.existsSync(SHARED)) return SHARED;
-  return own;
+  return SHARED;   // 없으면 공용 자리에 만든다(플러그인·확장 사본은 업데이트 때 통째로 바뀌므로)
 }
 // mod가 들어 있는 파이썬(가상환경 먼저). 없으면 null.
 const cache = {};

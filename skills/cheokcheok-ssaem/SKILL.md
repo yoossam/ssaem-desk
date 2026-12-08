@@ -123,6 +123,6 @@ cheokcheok-ssaem/
 
 스크립트는 모두 Node 18+, 외부 패키지 없음. 실행: `node <skill>/scripts/<이름>.js`.
 
-**선택 도구** (처음 한 번 `node <skill>/scripts/setup-renderer.js`): 렌더러(@rhwp/core, playwright-core)와 python-hwpx·pdfplumber를 받는다(`install.js`로 깔았으면 이미 `~/.cheokcheok/renderer`에 있다. 어디 있는지는 `node <skill>/scripts/py.js --where`). 쪽 그림은 `render.js <파일.hwpx> <폴더> --png`(지도안은 `review.js --pages`). Claude가 PNG를 보고 쪽 나눔·칸 넘침을 먼저 살핀다. 렌더러는 한글과 줄 폭이 조금 다르고 한컴 글꼴이 없으면 다른 글꼴로 그리므로 초벌 확인이다. `.hwp`는 `node <skill>/scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx`로 사본을 만들어 쓴다. 준비가 안 됐으면 이 도구만 건너뛴다.
+**선택 도구** (처음 한 번 `node <skill>/scripts/setup-renderer.js`): 렌더러(@rhwp/core, playwright-core)와 python-hwpx·pdfplumber를 받는다(`install.js`로 깔았으면 이미 `~/.cheokcheok/renderer`에 있다. 어디 있는지는 `node <skill>/scripts/py.js --where`). 쪽 그림은 `render.js <파일.hwpx> <폴더> --png`(지도안은 `review.js --pages`). Claude가 PNG를 보고 쪽 나눔·칸 넘침을 먼저 살핀다. 렌더러는 한글과 줄 폭이 조금 다르고 한컴 글꼴이 없으면 다른 글꼴로 그리므로 초벌 확인이다. `.hwp`는 `node <skill>/scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx`로 사본을 만들어 쓴다. 준비가 안 됐으면(`py.js --where`에 '없음') 이 도구만 건너뛰거나, `.hwp`·PDF 붙임·쪽 그림이 꼭 필요할 때 선생님께 알리고(몇 분, 한 번만) `setup-renderer.js`를 돌린다. 렌더러는 `~/.cheokcheok/renderer`에 생겨 업데이트해도 남는다.
 
 이 선택 도구, `assets/base.hwpx`, make-doc.js의 생김새와 `문서_규칙.md`는 한글 고수(hangeul-gosu, https://github.com/yoorrard/hangeul-gosu, MIT, (c) 2026 유영재)에서 가져와 고쳐 쓴 것이다(저장소 맨 위 `third_party/hangeul-gosu.LICENSE`).

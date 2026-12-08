@@ -5,6 +5,7 @@
 //   node install.js --for claude,codex    고른 에이전트만 (claude | codex | gemini | agents | all)
 //   node install.js --no-renderer         쪽 그림·.hwp·PDF 도구(렌더러) 준비를 건너뛴다
 //   node install.js --remove              설치한 사본을 지운다 (작업함·렌더러는 남긴다)
+//   node install.js --zip [cheokcheok-ssaem.zip]   Claude 앱(설정 → 기능 → 스킬)에 올릴 ZIP 만들기 (파이썬 3 필요)
 //
 // 넣는 곳 (모두 같은 SKILL.md 형식을 읽는다):
 //   claude  ~/.claude/skills/cheokcheok-ssaem    Claude Code (터미널, 데스크톱 앱의 Code)
@@ -67,6 +68,19 @@ const HOW = {
 function main() {
   const a = process.argv.slice(2);
   const val = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+  if (a.includes('--zip')) {
+    const out = path.resolve(val('--zip') && !val('--zip').startsWith('--') ? val('--zip') : `${NAME}.zip`);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cheokcheok-'));
+    copyDir(SRC, path.join(tmp, NAME));
+    for (const d of ['docs', 'third_party']) fs.rmSync(path.join(tmp, NAME, d), { recursive: true, force: true });   // 설명 그림은 빼서 가볍게
+    const py = ['python3', 'python', 'py'].find(c => spawnSync(c, ['-c', 'pass']).status === 0);
+    if (!py) throw new Error('ZIP을 만들 파이썬을 찾지 못함');
+    const r = spawnSync(py, ['-c', 'import shutil,sys; shutil.make_archive(sys.argv[1][:-4], "zip", sys.argv[2], sys.argv[3])', out, tmp, NAME], { stdio: 'inherit' });
+    fs.rmSync(tmp, { recursive: true, force: true });
+    if (r.status !== 0) throw new Error('ZIP 만들기 실패');
+    console.log(`ZIP: ${out} (${(fs.statSync(out).size / 1024 / 1024).toFixed(1)}MB)\nClaude 앱 → 설정 → 기능(Capabilities) → 스킬 → 스킬 올리기에서 이 파일을 고른다. 코드 실행이 켜져 있어야 한다.`);
+    return;
+  }
   const which = pick(val('--for'));
   if (a.includes('--remove')) {
     for (const k of which) { const d = AGENTS[k].dir; if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); console.log(`지움: ${AGENTS[k].label} ${d}`); } }

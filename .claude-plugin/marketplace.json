@@ -1,0 +1,15 @@
+{
+  "name": "cheokcheok",
+  "owner": { "name": "yoossam" },
+  "description": "척척쌤 — 초등 교사의 학교 문서 비서(지도안·계획서·기안문·가정통신문을 학교 형식 그대로 한글 파일로)",
+  "plugins": [
+    {
+      "name": "cheokcheok-ssaem",
+      "source": "./",
+      "description": "척척쌤 — 학교 문서 비서. 작년 문서·받은 공문·샘플에서 출발해 학교 형식 그대로 .hwpx를 만든다",
+      "version": "1.0.0",
+      "strict": false,
+      "skills": ["./skills/cheokcheok-ssaem"]
+    }
+  ]
+}

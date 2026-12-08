@@ -29,19 +29,17 @@ description: 이 스킬이 무엇을 하고 언제 써야 하는지 한두 문�
 지침 본문...
 ```
 
-## 내 컴퓨터에서 쓰기 (Claude Code, Codex, Gemini CLI)
+## 설치 (Claude Code, Codex, Gemini CLI, Claude 앱)
 
-스킬은 모두 Agent Skills 형식(`SKILL.md`)이라 Claude Code(`~/.claude/skills/`), Codex(`~/.codex/skills/`), Gemini CLI(`~/.gemini/skills/`) 어디에 넣어도 된다. 척척쌤은 설치 스크립트가 있는 에이전트를 찾아 한 번에 넣는다.
+각 앱 안에서 바로 설치한다. 척척쌤은 Agent Skills 형식(`SKILL.md`)이라 어느 앱이나 같은 폴더를 읽는다.
 
-```bash
-git clone https://github.com/yoossam/claude-skills
-```
+- **Claude Code**: `/plugin marketplace add yoossam/claude-skills` → `/plugin install cheokcheok-ssaem@cheokcheok`
+- **Codex**: `$skill-installer https://github.com/yoossam/claude-skills/tree/main/skills/cheokcheok-ssaem`
+- **Gemini CLI**: `gemini extensions install https://github.com/yoossam/claude-skills`
+- **Claude 앱(채팅)**: `node skills/cheokcheok-ssaem/scripts/install.js --zip`으로 만든 ZIP을 설정 → 기능 → 스킬에 올린다
+- **한 번에**: 저장소를 받아 `node skills/cheokcheok-ssaem/scripts/install.js` (있는 에이전트를 모두 찾아 넣음)
 
-```bash
-node claude-skills/skills/cheokcheok-ssaem/scripts/install.js
-```
-
-자세한 것은 [척척쌤 설치](skills/cheokcheok-ssaem/README.md#6-설치-claude-code-codex-gemini-cli-어디서나). 저장소 폴더를 그대로 열면 Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾는다.
+자세한 것은 [척척쌤 설치](skills/cheokcheok-ssaem/README.md#6-설치-claude-code-codex-gemini-cli-claude-앱-어디서나). 저장소 폴더를 그대로 열면 Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾는다.
 
 ## 스킬 목록
 

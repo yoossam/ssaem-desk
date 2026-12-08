@@ -99,32 +99,25 @@
 
 학교 양식(지도안, 공모 계획서 서식)을 주시면 쓰기 전에 **양식 이해 점수**(100점)를 먼저 매겨, 85점 이상이고 0점 항목이 없을 때만 씁니다. 모르는 칸만 한 번 여쭤요.
 
-## 6. 설치: Claude Code, Codex, Gemini CLI 어디서나
+## 6. 설치: Claude Code, Codex, Gemini CLI, Claude 앱 어디서나
 
-척척쌤은 Agent Skills 형식(`SKILL.md` + 스크립트)이라 세 에이전트가 같은 폴더를 그대로 읽습니다. 스크립트도 Node·파이썬뿐이라 에이전트를 가리지 않습니다.
+척척쌤은 Agent Skills 형식(`SKILL.md` + 스크립트)이라 어느 에이전트나 같은 폴더를 그대로 읽습니다. 각 앱 안에서 한두 줄로 설치합니다.
 
-```bash
-git clone https://github.com/yoossam/claude-skills
-```
-
-```bash
-node claude-skills/skills/cheokcheok-ssaem/scripts/install.js
-```
-
-`install.js`가 컴퓨터에 있는 에이전트를 찾아 스킬 폴더에 넣고, 쪽 그림·`.hwp`·PDF 도구(렌더러)를 `~/.cheokcheok/renderer`에 한 번만 받습니다(모든 에이전트가 함께 씀). 고르려면 `--for claude,codex,gemini`, 렌더러를 건너뛰려면 `--no-renderer`, 지우려면 `--remove`.
-
-| 에이전트 | 들어가는 곳 | 쓰는 법 |
+| 앱 | 설치 (앱 안에서) | 쓰는 법 |
 |---|---|---|
-| Claude Code (터미널, 데스크톱 앱의 Code) | `~/.claude/skills/cheokcheok-ssaem` | 새로 열고 그냥 부탁(`/skills`로 확인) |
-| Codex CLI·IDE | `~/.codex/skills/cheokcheok-ssaem` | 다시 시작하고 그냥 부탁, 또는 `$cheokcheok-ssaem` |
-| Gemini CLI | `~/.gemini/skills/cheokcheok-ssaem` | 다시 시작하고 `/skills list`로 확인, 처음 쓸 때 허락 |
+| **Claude Code** (터미널, 데스크톱 앱의 Code) | `/plugin marketplace add yoossam/claude-skills` 다음 `/plugin install cheokcheok-ssaem@cheokcheok` | 그냥 부탁. 업데이트는 `/plugin` 메뉴에서 |
+| **Codex** (CLI·IDE·앱) | `$skill-installer https://github.com/yoossam/claude-skills/tree/main/skills/cheokcheok-ssaem` | Codex를 다시 시작하고 그냥 부탁, 또는 `$cheokcheok-ssaem` |
+| **Gemini CLI** | 터미널에서 `gemini extensions install https://github.com/yoossam/claude-skills` | 다시 시작하고 `/skills list`로 확인, 처음 쓸 때 허락 |
+| **Claude 앱** (claude.ai 채팅, 데스크톱·모바일) | `cheokcheok-ssaem.zip`을 설정 → 기능 → 스킬에 올리기 | 코드 실행을 켜고 그냥 부탁. 파일은 채팅에 첨부 |
 
-- 윈도에서는 `~`가 `C:\Users\<이름>`입니다. 같은 명령이 윈도·맥·리눅스에서 다 됩니다.
-- **업데이트**: `git pull` 뒤 `install.js`를 다시 돌리면 됩니다(작업함과 렌더러는 그대로).
-- **Gemini CLI만 쓸 때**는 저장소를 받지 않고 `gemini skills install https://github.com/yoossam/claude-skills --path skills/cheokcheok-ssaem`도 됩니다. 이 경우 렌더러는 `node ~/.gemini/skills/cheokcheok-ssaem/scripts/setup-renderer.js --shared`로 따로 받습니다.
-- **저장소 폴더를 그대로 열 때**: Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾습니다(둘 다 이 폴더를 가리키는 링크). 설치하지 않아도 켜집니다.
-- **작업함은 함께 씁니다**: 어느 에이전트에서 "작업함 만들어 줘"를 해도 `~/.cheokcheok/config.json`에 기억되어, 다른 에이전트에서도 같은 작업함·샘플·문서 목록을 씁니다. 오늘은 Claude Code로, 내일은 Codex로 해도 됩니다.
-- 묻는 방식: 선택 도구가 있는 에이전트(Claude Code)는 보기 단추로, 없는 에이전트는 "1A 2B"처럼 번호와 글자로 답하게 묻습니다.
+- **저장소가 비공개인 동안**에는 이 컴퓨터의 git이 GitHub에 로그인되어 있어야 합니다(`gh auth login` 뒤 `gh auth setup-git`). 공개 저장소로 바꾸면 다른 선생님도 위 한 줄로 바로 설치합니다.
+- **ZIP 만들기**: `node scripts/install.js --zip`이 `cheokcheok-ssaem.zip`을 만듭니다(설명 그림은 빼고 0.4MB).
+- **한 번에 여러 에이전트**: 저장소를 받아 `node claude-skills/skills/cheokcheok-ssaem/scripts/install.js`를 돌리면, 컴퓨터에 있는 Claude Code·Codex·Gemini CLI를 찾아 스킬 폴더(`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/skills`)에 한꺼번에 넣고 렌더러도 받습니다. 고르려면 `--for claude,codex,gemini`, 지우려면 `--remove`. 업데이트는 `git pull` 뒤 다시 돌립니다.
+- **렌더러(선택)**: 쪽 그림·`.hwp` 받기·PDF 자동 읽기 도구는 처음 필요할 때 에이전트가 `setup-renderer.js`로 한 번 받습니다(몇 분). `~/.cheokcheok/renderer`에 생겨 모든 앱이 함께 쓰고, 스킬을 업데이트해도 남습니다.
+- **저장소 폴더를 그대로 열 때**: Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾습니다. 설치하지 않아도 켜집니다.
+- **작업함은 함께 씁니다**: 어느 앱에서 "작업함 만들어 줘"를 해도 `~/.cheokcheok/config.json`에 기억됩니다. 오늘은 Claude Code로, 내일은 Codex로 해도 같은 작업함·샘플·문서 목록을 씁니다(Claude 앱 채팅은 내 컴퓨터 폴더를 못 보므로 작업함 없이 첨부로).
+- 묻는 방식: 선택 단추가 있는 앱은 단추로, 없는 앱은 "1A 2B"처럼 번호와 글자로 답하게 묻습니다.
+- 윈도에서는 `~`가 `C:\Users\<이름>`입니다.
 
 **클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 척척쌤이 켜집니다. 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/cheokcheok-ssaem/scripts/setup-renderer.js`로 준비합니다(에이전트가 필요할 때 실행).
 
