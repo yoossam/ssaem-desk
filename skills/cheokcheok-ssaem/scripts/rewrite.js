@@ -11,6 +11,7 @@
 //   @37 새 글                 37번 문단 글을 바꿈 (☐/☑를 바꿔 체크박스를 끄고 켬)
 //   @37+ 새 글                37번 문단 뒤에 같은 모양의 문단을 넣음 (여러 줄이면 적은 순서대로)
 //   @37 (삭제)                37번 문단을 지움
+//   @37 ~ 옛 글 => 새 글       37번 문단 안의 '옛 글'만 '새 글'로 (굵게·색 등 글자 모양은 그대로, 여러 줄 가능)
 //   @37+ (복사 @52)           52번 문단(예: 학생 주도성 상자)을 복사해 37번 뒤에 넣음 → 다시 dump해서 글을 고침
 //   # 로 시작하는 줄과 빈 줄은 무시
 'use strict';
@@ -183,7 +184,7 @@ function analyse(sec) {
   for (;;) { const s = sec.indexOf('<hp:p ', p); if (s < 0) break; paras.push(s); p = s + 1; }
   return paras.map((s, id) => {
     const inT = tables.filter(t => t.start < s && t.end > s).sort((a, b) => a.start - b.start);
-    const loc = inT.map((t, i) => { const c = cellsOf(t).find(c => c.start < s && c.end > s); return `${i ? '' : `표${topNum.get(t.start)} `}r${c.r}c${c.c}`; }).join(' > ');
+    const loc = inT.map((t, i) => { const c = cellsOf(t).find(c => c.start < s && c.end > s); return `${i ? '' : `표${topNum.get(t.start)} `}${c ? `r${c.r}c${c.c}` : '캡션'}`; }).join(' > ');
     const inShape = shapes.some(sh => sh.start < s && sh.end > s);
     const where = [loc, inShape ? '도형' : ''].filter(Boolean).join(' > ') || '본문';
     const px = sec.slice(s, paraEnd(sec, s));
@@ -197,10 +198,50 @@ function dump(file) {
   return analyse(sec).map(p => `@${p.id} [${p.where}] ${p.marks}${p.text}`.trimEnd()).join('\n') + '\n';
 }
 
+// ---------------------------------------------------------------- partial replace (keeps the runs' char shapes)
+// the paragraph's own text pieces (inside <hp:t>, between child tags) form one stream; a match may span pieces:
+// the new text goes into the first piece, the rest of the match is cut from the following pieces
+function patchPara(px, pairs) {
+  const { flat, objs } = strip(px);
+  const parts = flat.split(/(<hp:t>[\s\S]*?<\/hp:t>)/);
+  const pieces = [];      // {pi, si} index into parts and into that part's split
+  const split = parts.map((x, pi) => {
+    if (!x.startsWith('<hp:t>')) return null;
+    const segs = x.slice(6, -7).split(/(<[^>]+>)/);
+    segs.forEach((g, si) => { if (si % 2 === 0) pieces.push({ pi, si }); });
+    return segs.map((g, si) => (si % 2 === 0 ? unesc(g) : g));
+  });
+  const T = pieces.map(q => split[q.pi][q.si]);
+  const missed = [];
+  let n = 0;
+  for (const [oldT, newT] of pairs) {
+    const o = oldT.replace(/☐/g, '□'), nw = newT.replace(/☐/g, '□');
+    const S = T.join(''), hits = [];
+    for (let k = S.indexOf(o); o && k >= 0; k = S.indexOf(o, k + o.length)) hits.push(k);
+    if (!hits.length) { missed.push(oldT); continue; }
+    for (const a of hits.reverse()) {
+      const b = a + o.length; let pos = 0, first = true;
+      for (let i = 0; i < T.length; i++) {
+        const s0 = pos, s1 = pos + T[i].length; pos = s1;
+        if (s1 <= a && !(s1 === a && first && T[i].length === 0)) continue;
+        if (s0 >= b) break;
+        const x = Math.max(a, s0) - s0, y = Math.min(b, s1) - s0;
+        T[i] = T[i].slice(0, x) + (first ? nw : '') + T[i].slice(y);
+        first = false;
+      }
+      n++;
+    }
+  }
+  pieces.forEach((q, i) => { split[q.pi][q.si] = T[i]; });
+  const out = parts.map((x, pi) => (split[pi] ? `<hp:t>${split[pi].map((g, si) => (si % 2 === 0 ? esc(g) : g)).join('')}</hp:t>` : x)).join('')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => objs[+i].xml);
+  return { xml: n ? out.replace(/ data-(chg|ob)="[^"]*"/, '').replace(/^<hp:p /, '<hp:p data-chg="1" ') : px, n, missed };
+}
+
 // ---------------------------------------------------------------- apply
 function parseChanges(txt) {
   const ch = new Map();
-  const get = id => { if (!ch.has(id)) ch.set(id, { text: undefined, del: false, ins: [] }); return ch.get(id); };
+  const get = id => { if (!ch.has(id)) ch.set(id, { text: undefined, del: false, ins: [], patch: [] }); return ch.get(id); };
   for (const line of txt.replace(/\r\n/g, '\n').split('\n')) {
     if (!line.trim() || line.startsWith('#')) continue;
     const m = line.match(/^@(\d+)(\+)?(?: (.*))?$/);
@@ -208,6 +249,7 @@ function parseChanges(txt) {
     const e = get(+m[1]), body = (m[3] || '').replace(/^\[(?:본문|도형|표\d+[^\]]*)\]\s?/, '').replace(/⟦[^⟧]*⟧/g, '');
     if (m[2]) { const cp = body.match(/^\(복사 @(\d+)\)$/); e.ins.push(cp ? { copy: +cp[1] } : { text: body }); }
     else if (body.trim() === '(삭제)') e.del = true;
+    else if (/^~ /.test(body)) { const pm = body.slice(2).match(/^(.*?) => (.*)$/); if (!pm) throw new Error(`부분 바꾸기는 '@번호 ~ 옛 글 => 새 글': ${line}`); e.patch.push([pm[1], pm[2]]); }
     else e.text = body;
   }
   return ch;
@@ -231,6 +273,11 @@ function apply(file, changesTxt, outPath) {
     const tpl = nearBox(p.start);
     if (e.del) px = '';
     else if (e.text !== undefined && e.text !== p.text) { px = rewritePara(px, e.text, tpl); changed++; }
+    else if (e.patch.length) {
+      const r = patchPara(px, e.patch);
+      r.missed.forEach(m => warnings.push(`@${id} 안에 '${m}' 없음`));
+      if (r.n) { px = r.xml; changed++; }
+    }
     let ins = '';
     for (const it of e.ins) {
       if (it.copy !== undefined) {
@@ -265,4 +312,4 @@ if (require.main === module) {
     } else { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 17).join('\n')); process.exitCode = 2; }
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
 }
-module.exports = { dump, apply, analyse, allTables, topCells, cellParas, strip, ownText };
+module.exports = { dump, apply, patchPara, analyse, allTables, topCells, cellParas, strip, ownText };
