@@ -40,6 +40,7 @@ const CONF = path.join(os.homedir(), '.cheokcheok', 'config.json');
 const WD = '일월화수목금토';
 const SUB = { in: '넣는곳', out: '문서', samples: '샘플', state: '.척척쌤' };
 const S = require('./samples');
+const SCH = require('./schedule');
 
 const loadConf = () => { try { return JSON.parse(fs.readFileSync(CONF, 'utf8')); } catch { return {}; } };
 const saveConf = c => { fs.mkdirSync(path.dirname(CONF), { recursive: true }); fs.writeFileSync(CONF, JSON.stringify(c, null, 1)); };
@@ -151,6 +152,7 @@ function handle(file, outDir, ctx) {
       const res = inbox.run(file, outDir, { today: ctx.todayStr, school });
       r.종류 = '받은 공문';
       r.제목 = res.doc.제목;
+      r._doc = res.doc; r._ts = res.ts;
       r.할일 = res.ts.map(t => ({ 할일: t.할일, 기한: t.기한 ? ymd(t.기한) : null, 만들문서: t.만들문서, 공문: res.doc.제목, 결과: r.결과 }));
       r.다음 = `할 일 표를 보이고 만들 문서를 고르게 한다(틀: ${res.made.filter(m => m.startsWith('틀_')).join(', ') || '없음'})`;
       return r;
@@ -226,6 +228,8 @@ function scan(dir, opt = {}) {
         fs.copyFileSync(f, path.join(named, '1_공문', path.basename(f)));   // 원본은 넣는곳에 그대로, 사본을 건 폴더에
         C.status(named);
         r.다음 = `${r.다음} → 건 폴더의 단계 폴더(1_공문~5_결과, 사진)와 진행.md`;
+        // 공문의 날짜(제출·기안·운영·행사·보고)를 일정에 더한다
+        try { r.일정 = SCH.addDoc(dir, r._doc, r._ts, { today: ymd(today), case: path.relative(dir, named) }); } catch (e) { r.일정오류 = e.message; }
       }
       r.결과 = path.relative(dir, named);
       r.할일.forEach(t => { t.결과 = r.결과; });
@@ -240,6 +244,10 @@ function scan(dir, opt = {}) {
   }
   fs.mkdirSync(path.join(dir, SUB.state), { recursive: true });
   fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
+  found.forEach(r => { delete r._doc; delete r._ts; });
+  // 일정.md·척척쌤일정.ics, 캘린더에 넣을 일정
+  let cal = { ops: [] };
+  try { SCH.views(dir, { today: ymd(today) }); cal = SCH.calPlan(dir, { today: ymd(today) }); } catch (e) { /* 일정 없음 */ }
 
   // 오늘_확인.md
   const L = [`# 작업함 확인: ${fmtD(today)}`, '', `- 작업함: ${dir}`, `- 올해 만들 학년도: ${ctx.target}학년도`,
@@ -258,7 +266,7 @@ function scan(dir, opt = {}) {
     '| 기한 | 남은 날 | 할 일 | 만들 문서 | 공문 | 결과 폴더 |', '|---|---|---|---|---|---|',
     ...tasks.map(t => `| ${t.기한 ? t.기한.replace(/-0?/g, '. ').replace(/$/, '.') : '-'} | ${dd(t.기한)} | ${t.할일} | ${t.만들문서.join(', ')} | ${t.공문 || ''} | ${t.결과} |`),
     '', `끝낸 할 일은 "○○ 끝났어"라고 하면 지웁니다(node desk.js done "<할 일>").`, ''].join('\n'));
-  return { dir, found, tasks, today, ctx };
+  return { dir, found, tasks, today, ctx, cal };
 }
 
 if (require.main === module) {
@@ -279,9 +287,13 @@ if (require.main === module) {
       const soon = r.tasks.filter(t => t.기한 && left(t) >= 0 && left(t) <= 7), past = r.tasks.filter(t => t.기한 && left(t) < 0);
       if (soon.length) console.log(`  기한 7일 안: ${soon.map(t => `${t.할일}(${t.기한})`).join(', ')}`);
       if (past.length) console.log(`  기한 지난 할 일 ${past.length}개: ${past.map(t => t.할일).join(', ')} (끝났으면 done으로 지움)`);
+      const newEv = r.found.reduce((n, f) => n + (f.일정 ? f.일정.added.length + f.일정.changed.length : 0), 0);
+      if (newEv) console.log(`  일정 ${newEv}개 더함·고침(제출·기안 올릴 날·운영·행사·보고) → ${path.join(r.dir, '일정.md')}`);
+      if (r.cal.ops.length) console.log(`  캘린더에 넣을·고칠 일정 ${r.cal.ops.length}개: node schedule.js cal-plan (references/일정.md)`);
       console.log(`  → ${path.join(r.dir, '오늘_확인.md')}, ${path.join(r.dir, '할일.md')}`);
     } else if (pos[0] === 'done' && pos[1]) {
       const hit = done(pos[2], pos[1]);
+      try { const ev = SCH.done(path.resolve(pos[2] || loadConf().desk || ''), pos[1]); SCH.views(path.resolve(pos[2] || loadConf().desk || ''), { today }); if (ev.length) console.log(`일정도 끝냄: ${ev.map(x => `[${x.kind}] ${x.what}`).join(', ')}`); } catch (e) { /* 일정 없음 */ }
       console.log(hit.length ? `끝냄: ${hit.map(t => t.할일).join(', ')} (다음 확인 때 할일.md에서 빠짐)` : `'${pos[1]}'에 맞는 할 일이 없음`);
     } else if (pos[0] === 'samples') {
       const d = path.resolve(pos[1] || loadConf().desk || '');

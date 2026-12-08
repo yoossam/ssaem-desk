@@ -7,7 +7,7 @@
       "name": "cheokcheok-ssaem",
       "source": "./",
       "description": "척척쌤 — 학교 문서 비서. 작년 문서·받은 공문·샘플에서 출발해 학교 형식 그대로 .hwpx를 만든다",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "strict": false,
       "skills": ["./skills/cheokcheok-ssaem"]
     }

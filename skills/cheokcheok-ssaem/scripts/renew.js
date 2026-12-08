@@ -210,4 +210,4 @@ if (require.main === module) {
     console.log(`→ ${path.join(r.outDir, '새해_변경.txt')}, ${path.join(r.outDir, '새해_점검.md')}`);
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
 }
-module.exports = { run, renewText, baseYear, weekdayRules };
+module.exports = { run, renewText, baseYear, weekdayRules, holiday };
