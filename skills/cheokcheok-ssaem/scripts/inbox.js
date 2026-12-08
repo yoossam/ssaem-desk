@@ -21,14 +21,7 @@ const SKILL = path.join(__dirname, '..');
 const WD = '일월화수목금토';
 
 // ---------------------------------------------------------------- 글 뽑기
-function python(mod) {
-  for (const p of [path.join(SKILL, '.renderer', 'py', 'bin', 'python'), path.join(SKILL, '.renderer', 'py', 'Scripts', 'python.exe'), process.env.PYTHON, 'python3', 'python']) {
-    if (!p) continue;
-    const r = spawnSync(p, ['-c', `import ${mod || 'sys'}`], { encoding: 'utf8' });
-    if (r.status === 0) return p;
-  }
-  return null;
-}
+const { python } = require('./py');
 function textOf(file) {
   const ext = path.extname(file).toLowerCase();
   if (ext === '.txt' || ext === '.md') {

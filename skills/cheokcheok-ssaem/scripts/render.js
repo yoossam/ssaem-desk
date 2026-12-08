@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 
-const DIR = path.join(__dirname, '..', '.renderer');
+const DIR = require('./py').rendererDir();
 const RHWP = path.join(DIR, 'node_modules', '@rhwp', 'core');
 
 // Chrome을 먼저 쓴다(Edge는 회사·학교 정책으로 자동 실행이 막힌 곳이 있다). 띄우지 못하면 다음 것으로 넘어간다.

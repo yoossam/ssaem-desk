@@ -109,13 +109,7 @@ function walk(dir) {
   }
   return out;
 }
-function python(mod) {
-  const SK = path.join(__dirname, '..');
-  for (const p of [path.join(SK, '.renderer', 'py', 'bin', 'python'), path.join(SK, '.renderer', 'py', 'Scripts', 'python.exe'), process.env.PYTHON, 'python3', 'python']) {
-    if (p && spawnSync(p, ['-c', `import ${mod}`], { encoding: 'utf8' }).status === 0) return p;
-  }
-  return null;
-}
+const { python } = require('./py');
 const quietly = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
 
 // 파일 하나: 종류를 알아보고 첫 단계

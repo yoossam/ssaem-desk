@@ -7,6 +7,8 @@ description: 척척쌤 — 학교 문서 비서. 초등 교사를 위해 작년 
 
 선생님이 이미 가진 것(작년 문서, 받은 공문, 받은 양식, PDF 붙임, 메모)에서 출발해, 몇 마디 대화로 학교가 받는 형식 그대로의 한글 문서를 만든다. 모르는 사실은 ○로 둔다.
 
+이 설명서는 Claude Code, Codex, Gemini CLI 어디서나 같다. 'Claude'는 이 스킬을 쓰는 에이전트를, `<skill>`은 이 SKILL.md가 있는 폴더를 뜻한다. 스크립트는 `node`(18+)와 파이썬으로 돌린다. 선택 도구가 없는 에이전트는 번호·글자 보기로 묻는다.
+
 세 기둥(모든 문서, 모든 기능이 따른다. 새 기능도 이 셋에 보탬이 되는지로 정한다):
 1. **짧은 대화**: Claude가 먼저 채우고, 선생님만 아는 빈 곳만 선택형으로 한두 번 묻는다.
 2. **학교 형식 그대로**: 있던 문서·양식의 모양을 지키고, 공문 표기·성취기준 원문·에듀파인 본문까지 학교가 받는 꼴로.
@@ -90,6 +92,8 @@ cheokcheok-ssaem/
 │   ├── brief-check.js             틀 준비 점검 / 빈 틀 뼈대 (--skeleton)
 │   ├── make-doc.js                계획서·공문·가정통신문 새로 짜기 (체계도·추진 일정 막대표 포함, 에듀파인 본문 .txt, 점검·표기 점검)
 │   ├── lesson-plan.js             지도안 ① 칸 채우기: blank / fill / extract / check
+│   ├── install.js                 설치: Claude Code·Codex·Gemini CLI 스킬 폴더에 넣고 렌더러는 한 번만
+│   ├── py.js                      렌더러 폴더·파이썬 찾기, 파이썬 스크립트 돌리기(py.js hwp2hwpx.py …)
 │   ├── samples.js                 샘플 서랍: 종류별 색인, 비슷한 샘플 고르기, 건 폴더·틀·바탕 사본
 │   ├── desk.js                    작업함: 넣는곳 확인, 건 폴더, 할일.md, 문서목록.md (init / scan / new / samples / status / done)
 │   ├── inbox.js                   받은 공문 → 할 일 표(기한 D-day) + 회신·계획서·통신문 틀
@@ -119,6 +123,6 @@ cheokcheok-ssaem/
 
 스크립트는 모두 Node 18+, 외부 패키지 없음. 실행: `node <skill>/scripts/<이름>.js`.
 
-**선택 도구** (처음 한 번 `node <skill>/scripts/setup-renderer.js`): `.renderer/`에 렌더러(@rhwp/core, playwright-core)와 python-hwpx를 받는다. 쪽 그림은 `render.js <파일.hwpx> <폴더> --png`(지도안은 `review.js --pages`). Claude가 PNG를 보고 쪽 나눔·칸 넘침을 먼저 살핀다. 렌더러는 한글과 줄 폭이 조금 다르고 한컴 글꼴이 없으면 다른 글꼴로 그리므로 초벌 확인이다. `.hwp`는 `.renderer/py/…/python hwp2hwpx.py 원본.hwp 사본.hwpx`로 사본을 만들어 쓴다. 준비가 안 됐으면 이 도구만 건너뛴다.
+**선택 도구** (처음 한 번 `node <skill>/scripts/setup-renderer.js`): 렌더러(@rhwp/core, playwright-core)와 python-hwpx·pdfplumber를 받는다(`install.js`로 깔았으면 이미 `~/.cheokcheok/renderer`에 있다. 어디 있는지는 `node <skill>/scripts/py.js --where`). 쪽 그림은 `render.js <파일.hwpx> <폴더> --png`(지도안은 `review.js --pages`). Claude가 PNG를 보고 쪽 나눔·칸 넘침을 먼저 살핀다. 렌더러는 한글과 줄 폭이 조금 다르고 한컴 글꼴이 없으면 다른 글꼴로 그리므로 초벌 확인이다. `.hwp`는 `node <skill>/scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx`로 사본을 만들어 쓴다. 준비가 안 됐으면 이 도구만 건너뛴다.
 
 이 선택 도구, `assets/base.hwpx`, make-doc.js의 생김새와 `문서_규칙.md`는 한글 고수(hangeul-gosu, https://github.com/yoorrard/hangeul-gosu, MIT, (c) 2026 유영재)에서 가져와 고쳐 쓴 것이다(저장소 맨 위 `third_party/hangeul-gosu.LICENSE`).

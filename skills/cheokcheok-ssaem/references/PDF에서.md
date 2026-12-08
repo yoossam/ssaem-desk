@@ -14,7 +14,7 @@
 ```bash
 python3 <skill>/scripts/pdf-read.py 작업폴더/붙임.pdf 작업폴더
 ```
-(파이썬에 pdfplumber가 없으면 `.renderer/py`의 파이썬을 쓴다: `setup-renderer.js`가 넣는다.)
+(파이썬에 pdfplumber가 없으면 `node <skill>/scripts/py.js pdf-read.py …`로 렌더러의 파이썬을 쓴다: `setup-renderer.js`가 넣는다.)
 
 - `PDF읽기.md`: 쪽 차례대로 내용 md 꼴. 제목 줄은 `## Ⅰ.` `### 1.` `#### 가.`, 개조식 `□ ○ - · ※`, 표는 `| 표 |`(합친 칸 `<` `^`), 줄바꿈으로 끊긴 문장은 한 문단으로. 차례 쪽은 `>` 참고 줄로만. 맨 앞에 종류 추정, 공문이면 **읽은 요점**(수신·제목·관련·기한·제출·붙임).
 - `PDF읽기.json`: 같은 내용의 구조와 본문 글자 크기, **글자 층 없는 쪽**(스캔·그림).

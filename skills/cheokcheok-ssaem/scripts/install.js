@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// 척척쌤 설치: Claude Code, Codex, Gemini CLI 어디서나 쓰도록 스킬을 각 에이전트의 스킬 폴더에 넣는다 (Node 18+, 윈도·맥·리눅스).
+//
+//   node install.js                       이 컴퓨터에 있는 에이전트를 찾아 모두 설치 (없으면 셋 다)
+//   node install.js --for claude,codex    고른 에이전트만 (claude | codex | gemini | agents | all)
+//   node install.js --no-renderer         쪽 그림·.hwp·PDF 도구(렌더러) 준비를 건너뛴다
+//   node install.js --remove              설치한 사본을 지운다 (작업함·렌더러는 남긴다)
+//
+// 넣는 곳 (모두 같은 SKILL.md 형식을 읽는다):
+//   claude  ~/.claude/skills/cheokcheok-ssaem    Claude Code (터미널, 데스크톱 앱의 Code)
+//   codex   ~/.codex/skills/cheokcheok-ssaem     OpenAI Codex CLI·IDE
+//   gemini  ~/.gemini/skills/cheokcheok-ssaem    Google Gemini CLI
+//   agents  ~/.agents/skills/cheokcheok-ssaem    그 밖에 Agent Skills를 읽는 도구(공용 자리)
+//
+// 렌더러(@rhwp/core, playwright-core, python-hwpx, pdfplumber)는 ~/.cheokcheok/renderer 에 한 번만 받아
+// 모든 사본이 함께 쓴다(scripts/py.js가 찾는다). 작업함 설정(~/.cheokcheok/config.json)도 함께 쓴다.
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const NAME = 'cheokcheok-ssaem';
+const SRC = path.join(__dirname, '..');
+const HOME = os.homedir();
+const AGENTS = {
+  claude: { label: 'Claude Code', home: '.claude', dir: path.join(HOME, '.claude', 'skills', NAME) },
+  codex: { label: 'Codex', home: '.codex', dir: path.join(HOME, '.codex', 'skills', NAME) },
+  gemini: { label: 'Gemini CLI', home: '.gemini', dir: path.join(HOME, '.gemini', 'skills', NAME) },
+  agents: { label: '공용(.agents)', home: '.agents', dir: path.join(HOME, '.agents', 'skills', NAME) },
+};
+const SKIP = new Set(['.renderer', 'workspace', 'node_modules', '.git', '__pycache__', '.DS_Store']);
+
+function copyDir(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    if (SKIP.has(e.name) || e.name.endsWith('.pyc')) continue;
+    const a = path.join(from, e.name), b = path.join(to, e.name);
+    const st = fs.statSync(a);                         // 링크는 따라가서 실제 파일을 넣는다
+    if (st.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b);
+  }
+}
+// 이전 사본을 비운다. 그 사본 안의 .renderer(예전 방식)는 남긴다.
+function clear(dir) {
+  if (!fs.existsSync(dir)) return;
+  const st = fs.lstatSync(dir);
+  if (st.isSymbolicLink()) { fs.unlinkSync(dir); return; }   // 개발용 링크였으면 링크만 걷는다
+  for (const e of fs.readdirSync(dir)) if (e !== '.renderer') fs.rmSync(path.join(dir, e), { recursive: true, force: true });
+}
+function pick(arg) {
+  if (arg) {
+    const want = arg === 'all' ? ['claude', 'codex', 'gemini'] : arg.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    const bad = want.filter(w => !AGENTS[w]);
+    if (bad.length) throw new Error(`모르는 에이전트: ${bad.join(', ')} (claude | codex | gemini | agents | all)`);
+    return want;
+  }
+  const found = ['claude', 'codex', 'gemini'].filter(k => fs.existsSync(path.join(HOME, AGENTS[k].home)));
+  return found.length ? found : ['claude', 'codex', 'gemini'];
+}
+const HOW = {
+  claude: 'Claude Code를 새로 열고 "작년 계획서 올해 것으로 바꿔 줘"처럼 부탁하면 된다(/skills 로 확인).',
+  codex: 'Codex를 다시 시작하고 그냥 부탁하거나, $cheokcheok-ssaem 로 부른다(/skills 로 확인).',
+  gemini: 'Gemini CLI를 다시 시작하고 /skills list 로 확인한 뒤 부탁한다. 처음 쓸 때 스킬 사용을 허락해 달라고 묻는다.',
+  agents: 'Agent Skills(~/.agents/skills)를 읽는 도구에서 쓴다.',
+};
+
+function main() {
+  const a = process.argv.slice(2);
+  const val = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+  const which = pick(val('--for'));
+  if (a.includes('--remove')) {
+    for (const k of which) { const d = AGENTS[k].dir; if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); console.log(`지움: ${AGENTS[k].label} ${d}`); } }
+    return;
+  }
+  const [major] = process.versions.node.split('.').map(Number);
+  if (major < 18) console.log(`주의: Node ${process.versions.node} — 척척쌤 스크립트는 Node 18 이상이 필요하다.`);
+  console.log(`척척쌤 설치 (${which.map(k => AGENTS[k].label).join(', ')})`);
+  for (const k of which) {
+    const d = AGENTS[k].dir;
+    if (path.resolve(d) === path.resolve(SRC)) { console.log(`  ${AGENTS[k].label}: 이미 이 자리에서 돌리는 중 → 건너뜀`); continue; }
+    clear(d);
+    copyDir(SRC, d);
+    console.log(`  ${AGENTS[k].label}: ${d}`);
+  }
+  // 렌더러: 한 번만, 공용 자리에
+  const { SHARED } = require('./py');
+  const hasOwn = which.some(k => fs.existsSync(path.join(AGENTS[k].dir, '.renderer', 'py')));
+  if (a.includes('--no-renderer')) console.log('렌더러 준비를 건너뜀(나중에: node <스킬>/scripts/setup-renderer.js --shared)');
+  else if (fs.existsSync(path.join(SHARED, 'py')) || hasOwn) console.log(`렌더러: 이미 있음 (${fs.existsSync(SHARED) ? SHARED : '사본의 .renderer'})`);
+  else {
+    console.log(`렌더러 준비 → ${SHARED} (몇 분 걸릴 수 있다. 안 돼도 문서 만들기는 된다)`);
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'setup-renderer.js'), '--shared'], { stdio: 'inherit' });
+    if (r.status !== 0) console.log('렌더러 준비가 끝나지 않음: 쪽 그림·.hwp 변환·PDF 읽기만 못 하고 나머지는 된다. 나중에 setup-renderer.js --shared 로 다시.');
+  }
+  console.log('\n다음:');
+  for (const k of which) console.log(`  - ${AGENTS[k].label}: ${HOW[k]}`);
+  console.log('  - 작업함을 쓰려면 아무 에이전트에서나 "작업함 만들어 줘" (작업함 설정은 모든 에이전트가 함께 쓴다).');
+}
+
+if (require.main === module) {
+  try { main(); } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
+}
+module.exports = { AGENTS, pick };

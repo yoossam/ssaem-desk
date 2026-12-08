@@ -99,20 +99,37 @@
 
 학교 양식(지도안, 공모 계획서 서식)을 주시면 쓰기 전에 **양식 이해 점수**(100점)를 먼저 매겨, 85점 이상이고 0점 항목이 없을 때만 씁니다. 모르는 칸만 한 번 여쭤요.
 
-## 6. 설치
+## 6. 설치: Claude Code, Codex, Gemini CLI 어디서나
+
+척척쌤은 Agent Skills 형식(`SKILL.md` + 스크립트)이라 세 에이전트가 같은 폴더를 그대로 읽습니다. 스크립트도 Node·파이썬뿐이라 에이전트를 가리지 않습니다.
 
 ```bash
 git clone https://github.com/yoossam/claude-skills
-cp -r claude-skills/skills/cheokcheok-ssaem ~/.claude/skills/
-
-# 선택: 쪽 그림과 .hwp 변환 (처음 한 번)
-node ~/.claude/skills/cheokcheok-ssaem/scripts/setup-renderer.js
 ```
 
-**클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 척척쌤이 켜집니다(저장소의 `.claude/skills/cheokcheok-ssaem`이 이 폴더를 가리킴). 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/cheokcheok-ssaem/scripts/setup-renderer.js`로 준비합니다(Claude가 필요할 때 실행).
+```bash
+node claude-skills/skills/cheokcheok-ssaem/scripts/install.js
+```
 
-- 필요한 것: Node.js 18 이상 (외부 패키지 없음). 윈도에서는 `~/.claude/skills/`가 `C:\Users\<이름>\.claude\skills\`입니다.
-- `setup-renderer.js`가 파이썬을 못 찾으면: `PYTHON=<python.exe 경로> node setup-renderer.js`. 준비하지 않아도 스킬은 돌아가고, 쪽 그림과 `.hwp` 받기, PDF 붙임 자동 읽기만 건너뜁니다(PDF는 Claude가 쪽을 보고 읽어요).
+`install.js`가 컴퓨터에 있는 에이전트를 찾아 스킬 폴더에 넣고, 쪽 그림·`.hwp`·PDF 도구(렌더러)를 `~/.cheokcheok/renderer`에 한 번만 받습니다(모든 에이전트가 함께 씀). 고르려면 `--for claude,codex,gemini`, 렌더러를 건너뛰려면 `--no-renderer`, 지우려면 `--remove`.
+
+| 에이전트 | 들어가는 곳 | 쓰는 법 |
+|---|---|---|
+| Claude Code (터미널, 데스크톱 앱의 Code) | `~/.claude/skills/cheokcheok-ssaem` | 새로 열고 그냥 부탁(`/skills`로 확인) |
+| Codex CLI·IDE | `~/.codex/skills/cheokcheok-ssaem` | 다시 시작하고 그냥 부탁, 또는 `$cheokcheok-ssaem` |
+| Gemini CLI | `~/.gemini/skills/cheokcheok-ssaem` | 다시 시작하고 `/skills list`로 확인, 처음 쓸 때 허락 |
+
+- 윈도에서는 `~`가 `C:\Users\<이름>`입니다. 같은 명령이 윈도·맥·리눅스에서 다 됩니다.
+- **업데이트**: `git pull` 뒤 `install.js`를 다시 돌리면 됩니다(작업함과 렌더러는 그대로).
+- **Gemini CLI만 쓸 때**는 저장소를 받지 않고 `gemini skills install https://github.com/yoossam/claude-skills --path skills/cheokcheok-ssaem`도 됩니다. 이 경우 렌더러는 `node ~/.gemini/skills/cheokcheok-ssaem/scripts/setup-renderer.js --shared`로 따로 받습니다.
+- **저장소 폴더를 그대로 열 때**: Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾습니다(둘 다 이 폴더를 가리키는 링크). 설치하지 않아도 켜집니다.
+- **작업함은 함께 씁니다**: 어느 에이전트에서 "작업함 만들어 줘"를 해도 `~/.cheokcheok/config.json`에 기억되어, 다른 에이전트에서도 같은 작업함·샘플·문서 목록을 씁니다. 오늘은 Claude Code로, 내일은 Codex로 해도 됩니다.
+- 묻는 방식: 선택 도구가 있는 에이전트(Claude Code)는 보기 단추로, 없는 에이전트는 "1A 2B"처럼 번호와 글자로 답하게 묻습니다.
+
+**클라우드 세션(claude.ai/code)에서 쓰기**: 이 저장소를 고른 클라우드 세션에서는 설치하지 않아도 척척쌤이 켜집니다. 공문·작년 문서·양식은 대화창에 첨부하고, 만든 .hwpx는 내려받아 한글에서 마지막으로 확인하세요. 쪽 그림·PDF 읽기 도구는 세션마다 `node skills/cheokcheok-ssaem/scripts/setup-renderer.js`로 준비합니다(에이전트가 필요할 때 실행).
+
+- 필요한 것: Node.js 18 이상 (외부 패키지 없음). 렌더러는 선택이며 npm과 파이썬 3.10 이상을 씁니다.
+- 렌더러가 파이썬을 못 찾으면: `PYTHON=<python.exe 경로> node setup-renderer.js --shared`. 준비하지 않아도 스킬은 돌아가고, 쪽 그림과 `.hwp` 받기, PDF 붙임 자동 읽기만 건너뜁니다(PDF는 에이전트가 쪽을 보고 읽어요). `node scripts/py.js --where`로 렌더러가 어디 있는지 봅니다.
 
 ## 7. 이렇게 부탁하세요
 
@@ -147,6 +164,8 @@ cheokcheok-ssaem/
 │   ├── brief-check.js          틀 준비 점검, 빈 틀 뼈대(--skeleton)
 │   ├── make-doc.js             계획서·공문·가정통신문 만들기 + 에듀파인 본문 + 점검
 │   ├── lesson-plan.js          지도안 ① blank / fill / extract / check
+│   ├── install.js              설치: Claude Code·Codex·Gemini CLI, 렌더러는 한 번만
+│   ├── py.js                   렌더러·파이썬 찾기, 파이썬 스크립트 돌리기
 │   ├── desk.js                 작업함: 넣는곳 확인, 건 폴더, 할일.md, 문서목록.md
 │   ├── samples.js              샘플 서랍: 비슷한 샘플 고르기, 건 폴더·바탕 사본
 │   ├── inbox.js                받은 공문 → 할 일 표 + 회신·계획서·통신문 틀
@@ -217,7 +236,7 @@ node diff.js 사본.hwpx 출력.hwpx -o 전후목록.md
 
 # 쪽 그림, .hwp 받기 (setup-renderer.js 뒤)
 node render.js 결과.hwpx 쪽그림폴더 --png
-.renderer/py/Scripts/python.exe scripts/hwp2hwpx.py 원본.hwp 사본.hwpx   # 맥·리눅스는 .renderer/py/bin/python
+node scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx        # 렌더러의 파이썬으로 돌림
 ```
 
 ### 계획서·공문서 내용 md (요약)

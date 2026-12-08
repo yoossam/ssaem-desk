@@ -29,9 +29,19 @@ description: 이 스킬이 무엇을 하고 언제 써야 하는지 한두 문�
 지침 본문...
 ```
 
-## 내 컴퓨터에서 쓰기
+## 내 컴퓨터에서 쓰기 (Claude Code, Codex, Gemini CLI)
 
-Claude Code에서 쓰려면 스킬 폴더를 `~/.claude/skills/` 아래로 복사(또는 링크)한다.
+스킬은 모두 Agent Skills 형식(`SKILL.md`)이라 Claude Code(`~/.claude/skills/`), Codex(`~/.codex/skills/`), Gemini CLI(`~/.gemini/skills/`) 어디에 넣어도 된다. 척척쌤은 설치 스크립트가 있는 에이전트를 찾아 한 번에 넣는다.
+
+```bash
+git clone https://github.com/yoossam/claude-skills
+```
+
+```bash
+node claude-skills/skills/cheokcheok-ssaem/scripts/install.js
+```
+
+자세한 것은 [척척쌤 설치](skills/cheokcheok-ssaem/README.md#6-설치-claude-code-codex-gemini-cli-어디서나). 저장소 폴더를 그대로 열면 Claude Code는 `.claude/skills/`, Codex·Gemini CLI는 `.agents/skills/`에서 척척쌤을 찾는다.
 
 ## 스킬 목록
 
