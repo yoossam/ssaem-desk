@@ -1,5 +1,5 @@
 {
-  "name": "진남초 교과 교수·학습 과정안 (<서식 1>)",
+  "name": "○○초 교과 교수·학습 과정안 (<서식 1>)",
   "note": "table 번호는 문서 순서(중첩 표 포함, 1부터). r/c는 셀의 rowAddr/colAddr. pr=paraPrIDRef, cp=charPrIDRef (header.xml 정의를 그대로 참조).",
   "title": { "match": "과 교수․학습 과정안", "template": "{교과}과 교수․학습 과정안" },
   "defaults": {
