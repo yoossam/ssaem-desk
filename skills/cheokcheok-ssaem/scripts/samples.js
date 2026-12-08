@@ -3,6 +3,7 @@
 // 샘플 서랍  <작업함>/샘플/<종류>/   종류: 기안문 | 계획서 | 지도안 | 가정통신문 (하위 폴더 이름으로 종류를 정한다. 그 밖은 글로 짐작)
 //   - 선생님이 전에 쓴 좋은 문서를 넣어 둔다(.hwpx .hwp .pdf .txt). 새 문서를 만들 때 가장 비슷한 샘플을 찾아 참조한다.
 //   - 목록은 <작업함>/.척척쌤/샘플목록.json에 두고(파일이 바뀌면 다시 읽음), 사람이 보는 목록은 <작업함>/샘플/샘플목록.md.
+//   - 종류마다 <작업함>/샘플/<종류>/형식.md: 샘플들의 모양과 짜임(글꼴·번호 차례·날짜 표기·두문·결문·늘 쓰는 문구) 분석(form-profile.js).
 //
 // 건 폴더    <작업함>/문서/<날짜>_<종류>_<제목>/
 //   - 새로 만드는 문서 하나(한 건)마다 폴더 하나: 틀.md, 참고샘플.md, 바탕(샘플 사본 .hwpx)과 바탕_문단.txt,
@@ -12,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const FP = require('./form-profile');
 
 const KINDS = {
   기안문: /기안|공문|내부\s*결재|시행문|회신/,
@@ -72,7 +74,7 @@ function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith('.') || e.name.startsWith('~$') || e.name === '샘플목록.md') continue;
+    if (e.name.startsWith('.') || e.name.startsWith('~$') || e.name === '샘플목록.md' || e.name === '형식.md') continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...walk(p)); else if (/\.(hwpx|hwp|pdf|txt|md)$/i.test(e.name)) out.push(p);
   }
@@ -87,7 +89,7 @@ function indexSamples(desk) {
   const list = [];
   for (const f of walk(root)) {
     const st = fs.statSync(f);
-    const key = crypto.createHash('sha1').update(`${path.relative(root, f)}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+    const key = crypto.createHash('sha1').update(`v2|${path.relative(root, f)}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
     if (cache[key]) { list.push(cache[key]); continue; }
     const rel = path.relative(root, f);
     const folderKind = KIND_OF(rel.split(path.sep)[0] || '');
@@ -99,6 +101,7 @@ function indexSamples(desk) {
       year: lines.length ? renew.baseYear(lines) : null, headings: headingsOf(lines),
       keywords: [path.basename(f, path.extname(f))], ext: path.extname(f).toLowerCase(), paras: lines.length, error: err,
     };
+    try { s.profile = FP.profile(f); } catch (e) { s.profile = null; }   // 형식 분석은 파일이 바뀔 때만 다시
     cache[key] = s; list.push(s);
   }
   const live = new Set(list.map(s => s.key));
@@ -117,6 +120,12 @@ function indexSamples(desk) {
   if (!list.length) md.push('아직 샘플이 없습니다. `샘플/기안문`, `샘플/계획서`, `샘플/지도안`, `샘플/가정통신문`에 전에 쓴 문서를 넣어 두세요.');
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(path.join(root, '샘플목록.md'), md.join('\n') + '\n');
+  // 종류마다 형식.md: 샘플들의 모양과 짜임을 한 번 분석해 둔다(새 문서를 만들 때 이것만 읽으면 된다)
+  for (const k of Object.keys(BRIEF_KIND)) {
+    const f = path.join(root, k, '형식.md');
+    if (by[k]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, FP.toMarkdown(k, by[k].map(x => ({ ...x, file: path.relative(path.join(root, k), path.join(root, x.file)) })))); }
+    else if (fs.existsSync(f)) fs.unlinkSync(f);
+  }
   return list;
 }
 function pick(desk, kind, query, n = 3) {
@@ -183,6 +192,13 @@ function newCase(desk, kind, title, opt = {}) {
       md.push(`**고른 샘플: 샘플/${best.file}** (비슷한 정도 ${best.score})`, '');
       if (best.headings && best.headings.length) md.push('샘플의 장·절 차례(새 문서도 이 차례를 따른다):', ...best.headings.map(h => `- ${h}`), '');
     } else md.push('충분히 비슷한 샘플이 없습니다(25 미만). 샘플의 짜임만 참고하거나 새로 짭니다. 선생님께 어느 샘플을 쓸지 보기로 물을 수 있습니다.', '');
+  }
+  // 형식.md의 공통 부분을 함께 적어 둔다
+  const formF = path.join(desk, '샘플', kind, '형식.md');
+  if (fs.existsSync(formF)) {
+    const f = fs.readFileSync(formF, 'utf8');
+    const common = f.slice(f.indexOf('## 공통'), f.indexOf('## 샘플별')).replace(/^## 공통.*$/m, `## 학교 형식 (샘플/${kind}/형식.md의 공통)`).trim();
+    md.push(common, '', '이 형식(번호 차례, 날짜 표기, 두문·결문 차례, 늘 쓰는 문구)을 그대로 따른다.', '');
   }
   // 바탕: 한글 샘플이면 사본(.hwpx)과 문단 목록
   let base = null;
