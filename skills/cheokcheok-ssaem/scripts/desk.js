@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 // 작업함: 선생님이 정한 폴더의 '넣는곳'에 파일을 넣으면, 새 파일만 찾아 종류를 알아보고 첫 단계를 해 둔다 (Node 18+).
 //
-//   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·결과·학교정보.md) + 이 폴더를 기억
+//   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·문서·샘플/<종류>·학교정보.md) + 이 폴더를 기억
 //   node desk.js scan [작업함 폴더] [--today 2027. 3. 12.] [--quiet]
-//                                                   새 파일 확인 → 결과/<날짜>_<이름>/에 첫 단계 결과, 오늘_확인.md, 할일.md
+//                                                   새 파일 확인 → 문서/<날짜>_<종류>_<제목>/에 첫 단계 결과, 오늘_확인.md, 할일.md
 //   node desk.js done "<할 일 일부>" [작업함]     끝낸 할 일 지우기
+//   node desk.js samples [작업함]                   샘플 서랍 다시 읽기 → 샘플/샘플목록.md
+//   node desk.js new <기안문|계획서|지도안|가정통신문> "<제목>" [찾을 말…] [--sample <샘플 경로>]
+//                                                   새 건 폴더 + 틀(학교 정보) + 가장 비슷한 샘플(한글이면 바탕 사본·문단 목록)
+//   node desk.js status "<제목 일부>" <작성 중|완료|제출>   건 상태 바꾸기 → 문서목록.md
 //   node desk.js where                              기억한 작업함 폴더
 //
 // 작업함 모양:
 //   <작업함>/넣는곳/      받은 공문, 작년 문서, 양식, PDF 붙임, 메모(.txt)를 넣는 곳 (원본은 건드리지 않는다)
-//   <작업함>/결과/        파일마다 <날짜>_<이름>/ 폴더. 읽은 결과, 틀, 만든 .hwpx가 여기에 쌓인다
+//   <작업함>/문서/        한 건마다 <날짜>_<종류>_<제목>/ 폴더(받은 파일도, 새로 만든 문서도). 문서목록.md에 모은다
+//   <작업함>/샘플/<종류>/ 전에 쓴 좋은 문서(기안문·계획서·지도안·가정통신문). 새 문서를 만들 때 가장 비슷한 것을 참조
 //   <작업함>/학교정보.md  학교 이름·교장·부서·주소·학급 수 등. 틀에 미리 채운다(모르는 칸은 비워 둠)
 //   <작업함>/오늘_확인.md 마지막 확인에서 찾은 새 파일과 다음 단계
 //   <작업함>/할일.md      받은 공문들의 할 일을 기한 차례로 모은 목록(지난 것 표시)
@@ -17,7 +22,7 @@
 //
 // 알아보는 종류와 첫 단계:
 //   받은 공문(수신·제목이 있고 보낸 곳이 우리 학교가 아님) → inbox.js: 할 일 표 + 회신·계획서·통신문 틀
-//   작년 문서(.hwpx/.hwp, 기준 해가 올해 만들 학년도보다 앞)  → renew.js: 새해 맞춤 초안 + 점검표 (.hwp는 사본 .hwpx를 결과 폴더에)
+//   작년 문서(.hwpx/.hwp, 기준 해가 올해 만들 학년도보다 앞)  → renew.js: 새해 맞춤 초안 + 점검표 (.hwp는 사본 .hwpx를 건 폴더에)
 //   그 밖의 PDF                                               → pdf-read.py: 내용 md 초벌
 //   그 밖의 한글 파일                                         → 양식·참고 문서(Claude가 열어 보고 양식이면 양식 이해 점수 관문)
 //   메모(.txt/.md)                                            → 메모(틀의 재료)
@@ -31,7 +36,8 @@ const { spawnSync } = require('child_process');
 
 const CONF = path.join(os.homedir(), '.cheokcheok', 'config.json');
 const WD = '일월화수목금토';
-const SUB = { in: '넣는곳', out: '결과', state: '.척척쌤' };
+const SUB = { in: '넣는곳', out: '문서', samples: '샘플', state: '.척척쌤' };
+const S = require('./samples');
 
 const loadConf = () => { try { return JSON.parse(fs.readFileSync(CONF, 'utf8')); } catch { return {}; } };
 const saveConf = c => { fs.mkdirSync(path.dirname(CONF), { recursive: true }); fs.writeFileSync(CONF, JSON.stringify(c, null, 1)); };
@@ -69,7 +75,7 @@ const SCHOOL_TPL = `# 학교 정보
 
 function init(dir) {
   dir = path.resolve(dir);
-  for (const s of [SUB.in, SUB.out, SUB.state]) fs.mkdirSync(path.join(dir, s), { recursive: true });
+  for (const s of [SUB.in, SUB.out, SUB.state, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
   const info = path.join(dir, '학교정보.md');
   if (!fs.existsSync(info)) fs.writeFileSync(info, SCHOOL_TPL);
   const readme = path.join(dir, '읽어주세요.md');
@@ -77,8 +83,9 @@ function init(dir) {
     '# 척척쌤 작업함', '',
     '1. 받은 공문, 작년 문서, 학교 양식, PDF 붙임, 메모를 `넣는곳` 폴더에 넣습니다.',
     '2. Claude에게 "작업함 확인해 줘"라고 합니다.',
-    '3. 새 파일마다 `결과/<날짜>_<이름>/` 폴더가 생기고, 무엇을 할지 `오늘_확인.md`에 정리됩니다. 받은 공문의 기한은 `할일.md`에 모입니다.',
-    '4. 만든 한글 파일도 그 결과 폴더에 저장됩니다. 넣은 원본은 고치지 않습니다.', '',
+    '3. 새 파일마다 `문서/<날짜>_<종류>_<이름>/` 건 폴더가 생기고, 무엇을 할지 `오늘_확인.md`에 정리됩니다. 받은 공문의 기한은 `할일.md`에 모입니다.',
+    '4. 새로 만드는 문서도 한 건마다 `문서/` 안에 폴더 하나로 관리되고, 모든 건은 `문서목록.md`에 모입니다. 넣은 원본은 고치지 않습니다.',
+    '5. `샘플/기안문`, `샘플/계획서`, `샘플/지도안`, `샘플/가정통신문`에 전에 쓴 좋은 문서를 넣어 두면, 새 문서를 만들 때 가장 비슷한 샘플을 찾아 그 모양과 짜임을 따릅니다.', '',
     '`학교정보.md`에 학교 이름 등을 한 번 적어 두면 틀에 미리 채워집니다.', ''].join('\n'));
   const c = loadConf(); c.desk = dir; saveConf(c);
   return dir;
@@ -188,10 +195,19 @@ function scan(dir, opt = {}) {
   for (const f of walk(path.join(dir, SUB.in))) {
     const key = fileKey(f);
     if (state.files[key]) continue;
-    const base = path.basename(f, path.extname(f)).replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
-    const outDir = path.join(dir, SUB.out, `${ymd(today)}_${base}`);
+    const base = path.basename(f, path.extname(f));
+    const outDir = S.caseDir(dir, ymd(today), '받음', base);
     let r;
     try { r = handle(f, outDir, ctx); } catch (e) { r = { 파일: path.basename(f), 종류: '읽기 실패', 다음: e.message, 할일: [], 결과: '' }; }
+    if (fs.existsSync(outDir)) {
+      // 받은 파일도 한 건: 폴더 이름에 종류를, 목록에 상태 '받음'
+      const label = r.종류.replace(/\(.*$/, '').replace(/\s/g, '');
+      const named = S.caseDir(dir, ymd(today), label, r.제목 || base);
+      fs.renameSync(outDir, named);
+      r.결과 = path.relative(dir, named);
+      r.할일.forEach(t => { t.결과 = r.결과; });
+      S.addCase(dir, { 날짜: ymd(today), 종류: r.종류, 제목: r.제목 || path.basename(f), 상태: '받음', 샘플: '', 폴더: r.결과, 원본: path.relative(dir, f) });
+    }
     state.files[key] = { 파일: path.relative(dir, f), 확인: ymd(today), 종류: r.종류, 결과: r.결과 };
     // 같은 공문을 두 번 넣었으면(PDF와 한글 등) 할 일은 한 번만
     const same = state.tasks.some(t => r.할일.length && t.공문 === r.할일[0].공문);
@@ -225,7 +241,7 @@ function scan(dir, opt = {}) {
 if (require.main === module) {
   const a = process.argv.slice(2);
   const take = k => { const i = a.indexOf(k); if (i < 0) return undefined; const v = a[i + 1]; a.splice(i, 2); return v; };
-  const today = take('--today'), quiet = a.includes('--quiet');
+  const today = take('--today'), quiet = a.includes('--quiet'), sampleArg = take('--sample'), deskArg = take('--desk');
   const pos = a.filter(x => !x.startsWith('--'));
   try {
     if (pos[0] === 'init' && pos[1]) {
@@ -244,6 +260,21 @@ if (require.main === module) {
     } else if (pos[0] === 'done' && pos[1]) {
       const hit = done(pos[2], pos[1]);
       console.log(hit.length ? `끝냄: ${hit.map(t => t.할일).join(', ')} (다음 확인 때 할일.md에서 빠짐)` : `'${pos[1]}'에 맞는 할 일이 없음`);
+    } else if (pos[0] === 'samples') {
+      const d = path.resolve(pos[1] || loadConf().desk || '');
+      const list = S.indexSamples(d);
+      const by = list.reduce((m, x) => ((m[x.kind] = (m[x.kind] || 0) + 1), m), {});
+      console.log(`샘플 ${list.length}개: ${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ') || '없음'} → ${path.join(d, SUB.samples, '샘플목록.md')}`);
+    } else if (pos[0] === 'new' && pos[1] && pos[2]) {
+      const d = path.resolve(deskArg || loadConf().desk || '');
+      const kind = S.KIND_OF(pos[1]) || pos[1];
+      const r = S.newCase(d, kind, pos[2], { date: ymd(parseToday(today)), info: schoolInfo(d), sample: sampleArg, query: pos.slice(3).join(' '), python });
+      console.log(`새 건: ${r.rel}`);
+      console.log(r.best ? `  ${r.shapeOnly ? "모양 바탕" : "참고 샘플"}: 샘플/${r.best.file} (비슷한 정도 ${r.best.score})${r.base ? `, 바탕 ${r.base} + 바탕_문단.txt` : ''}` : `  비슷한 샘플 없음${r.cand.length ? `(가장 가까운 것 ${r.cand[0].score})` : ''}: 새로 짠다`);
+      console.log(`  → ${path.join(r.dir, '틀.md')}, ${path.join(r.dir, '참고샘플.md')}`);
+    } else if (pos[0] === 'status' && pos[1] && pos[2]) {
+      const hit = S.setStatus(path.resolve(loadConf().desk || ''), pos[1], pos[2]);
+      console.log(hit.length ? `상태 '${pos[2]}': ${hit.map(c => c.제목).join(', ')}` : `'${pos[1]}'에 맞는 건이 없음`);
     } else if (pos[0] === 'where') {
       console.log(loadConf().desk || '기억한 작업함이 없습니다. node desk.js init <폴더>');
     } else { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 26).join('\n')); process.exitCode = 2; }
