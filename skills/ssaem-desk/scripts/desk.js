@@ -133,6 +133,53 @@ function walk(dir) {
 const { python } = require('./py');
 const quietly = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
 
+// 엑셀 양식: 칸 정리(엑셀칸.md)와 채우기 초안(엑셀값.txt)을 dir에 둔다. 제출 이름은 양식 이름 뒤에 학교 이름
+function excelFirst(file, dir, ctx, prefix = '') {
+  const ext = path.extname(file).toLowerCase(), base = path.basename(file, ext);
+  const submit = require('./naming').submitName(path.basename(file), { desk: ctx.dir }).name;
+  if (ext === '.xls') return { 종류: '엑셀(.xls)', 다음: `옛 엑셀 형식이라 읽지 못함: 엑셀에서 열어 '다른 이름으로 저장 → Excel 통합 문서(.xlsx)'로 바꿔 넣어 달라고 한다` };
+  fs.mkdirSync(dir, { recursive: true });
+  const X = require('./xlsx'), r = X.dump(file);
+  const md = path.join(dir, prefix ? `엑셀칸_${base}.md` : '엑셀칸.md');
+  const tx = path.join(dir, prefix ? `엑셀값_${base}.txt` : '엑셀값.txt');
+  fs.writeFileSync(md, r.md + '\n');
+  if (!fs.existsSync(tx)) fs.writeFileSync(tx, r.draft + '\n');
+  const n = r.info.sheets.reduce((k, s) => k + s.pairs.length, 0), t = r.info.sheets.reduce((k, s) => k + s.tables.length, 0);
+  return { 종류: '엑셀 양식', 제출: submit, 다음: `엑셀 양식(채울 칸 ${n}, 표 ${t}): ${path.basename(md)}를 보고 아는 값(학교정보·계획서·실적)은 채우고 모르는 것만 묻는다 → xlsx.js fill → '${submit}'` };
+}
+const isAttach = f => /붙\s*임/.test(path.basename(f)) || /\.(xlsx|xlsm|xls)$/i.test(f);
+// 같은 확인에서 들어온 공문의 붙임인지: 이름에 '붙임'이 있고 공문이 하나뿐이거나, 공문의 붙임 목록과 이름이 비슷하면
+function matchAttach(file, docs) {
+  if (!docs.length) return null;
+  const core = s => String(s).replace(/\.[a-z0-9]+$/i, '').replace(/붙\s*임\s*\d*\s*[.)]?/g, '').replace(/(제출\s*)?(양식|서식)|\d+\s*부|[\s_\-.()[\]]/g, '');
+  const grams = s => { const t = core(s), g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+  const f = grams(path.basename(file));
+  let best = null, bs = 0;
+  for (const d of docs) for (const b of d.붙임) {
+    const g = grams(b); if (!g.size || !f.size) continue;
+    const hit = [...f].filter(x => g.has(x)).length / Math.min(f.size, g.size);
+    if (hit > bs) { bs = hit; best = d; }
+  }
+  if (bs >= 0.5) return best;
+  return /붙\s*임/.test(path.basename(file)) && docs.length === 1 ? docs[0] : null;
+}
+function attachTo(file, doc, ctx) {
+  const ext = path.extname(file).toLowerCase(), name = path.basename(file);
+  const dst = path.join(doc.dir, '1_공문', '붙임');
+  fs.mkdirSync(dst, { recursive: true });
+  fs.copyFileSync(file, path.join(dst, name));
+  const r = { 파일: name, 종류: '붙임', 제목: doc.제목, 할일: [], 결과: path.relative(ctx.dir, doc.dir) };
+  const submit = require('./naming').submitName(name, { desk: ctx.dir }).name;
+  if (['.xlsx', '.xlsm', '.xls'].includes(ext)) {
+    const x = excelFirst(file, path.join(doc.dir, '2_기안'), ctx, 'yes');
+    r.종류 = `붙임(${x.종류})`; r.다음 = `${x.다음} (2_기안/에 저장)`;
+  } else if (['.hwpx', '.hwp'].includes(ext)) {
+    r.종류 = '붙임(한글 양식·자료)'; r.다음 = `양식이면 양식 이해 점수 관문 뒤 칸 채우기 → 2_기안/'${submit}'`;
+  } else if (ext === '.pdf') { r.종류 = '붙임(PDF)'; r.다음 = '읽고 필요한 것을 정리(PDF에서.md)'; }
+  else r.다음 = '공문 붙임으로 보관';
+  return r;
+}
+
 // 파일 하나: 종류를 알아보고 첫 단계
 function handle(file, outDir, ctx) {
   const ext = path.extname(file).toLowerCase();
@@ -159,6 +206,12 @@ function handle(file, outDir, ctx) {
       r.다음 = `할 일 표를 보이고 만들 문서를 고르게 한다(틀: ${res.made.filter(m => m.startsWith('틀_')).join(', ') || '없음'})`;
       return r;
     }
+  }
+  if (['.xlsx', '.xlsm', '.xls'].includes(ext)) {
+    const x = excelFirst(file, outDir, ctx);
+    r.종류 = x.종류; r.제목 = path.basename(file, ext); r.다음 = x.다음;
+    if (fs.existsSync(outDir)) fs.copyFileSync(file, path.join(outDir, name));     // 원본은 넣는곳에, 사본을 건 폴더에
+    return r;
   }
   // 2) 한글 파일: 작년 문서인지 본다
   if (ext === '.hwpx' || ext === '.hwp') {
@@ -208,9 +261,21 @@ function scan(dir, opt = {}) {
   const stateF = path.join(H.stateDir(dir), '확인목록.json');
   const state = fs.existsSync(stateF) ? JSON.parse(fs.readFileSync(stateF, 'utf8')) : { files: {}, tasks: [] };
   const found = [];
-  for (const f of walk(path.join(dir, SUB.in))) {
+  const scanDocs = [];   // 이번 확인에서 받은 공문(붙임을 그 건 폴더로)
+  const files = walk(path.join(dir, SUB.in)).sort((a, b) => isAttach(a) - isAttach(b));
+  for (const f of files) {
     const key = fileKey(f);
     if (state.files[key]) continue;
+    if (isAttach(f)) {
+      const doc = matchAttach(f, scanDocs);
+      if (doc) {
+        let ra;
+        try { ra = attachTo(f, doc, ctx); } catch (e) { ra = { 파일: path.basename(f), 종류: '붙임(읽기 실패)', 다음: e.message, 할일: [], 결과: path.relative(dir, doc.dir) }; }
+        state.files[key] = { 파일: path.relative(dir, f), 확인: ymd(today), 종류: ra.종류, 결과: ra.결과 };
+        found.push(ra);
+        continue;
+      }
+    }
     const base = path.basename(f, path.extname(f));
     const outDir = S.caseDir(dir, ymd(today), '받음', base);
     let r;
@@ -231,6 +296,7 @@ function scan(dir, opt = {}) {
         C.status(named);
         r.다음 = `${r.다음} → 건 폴더의 단계 폴더(1_공문~5_결과, 사진)와 진행.md`;
         // 공문의 날짜(제출·기안·운영·행사·보고)를 일정에 더한다
+        scanDocs.push({ dir: named, 제목: r.제목, 붙임: (r._doc && r._doc.붙임) || [] });
         try { r.일정 = SCH.addDoc(dir, r._doc, r._ts, { today: ymd(today), case: path.relative(dir, named) }); } catch (e) { r.일정오류 = e.message; }
       }
       r.결과 = path.relative(dir, named);

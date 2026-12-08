@@ -342,7 +342,7 @@ function main() {
     fs.writeFileSync(mdF, r.md);
     console.log(`결과 보고 내용: ${mdF}\n  실적 기록 ${r.done}/${r.total}개, 사진 ${photos.count}장(그 밖의 활동 ${photos.other.length}장)`);
     if (!a.includes('--no-hwpx')) {
-      const res = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'make-doc.js'), mdF, path.join(od, `${base}.hwpx`)], { encoding: 'utf8' });
+      const res = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'make-doc.js'), mdF, path.join(od, require('./naming').submitName(`${base}.hwpx`, { desk: path.resolve(dir, '..', '..') }).name)], { encoding: 'utf8' });   // 제출본 이름: 뒤에 (학교)
       process.stdout.write(res.stdout || ''); process.stderr.write(res.stderr || '');
       if (res.status !== 0) process.exitCode = res.status;
     }
