@@ -20,6 +20,7 @@
 //   [근거 상자: 제목] 다음 빈 줄까지 "값 | 단위 | 이름" 줄(2~4개) + "자료: …", "주: …"
 //   표 칸 합치기     칸에 < 만 쓰면 왼쪽 칸과, ^ 만 쓰면 위 칸과 합침. |---| 줄 위가 머리 줄
 //   {c:RRGGBB:글}    색 글자({c:RRGGBB/10:글}이면 크기도 10pt로)
+//   [사진 3열]       다음 빈 줄까지 "사진 파일 | 설명" 줄들(파일은 내용.md 기준 경로, jpg·png). 사진 정보(GPS 등)는 떼고 넣는다
 //   [쪽 나눔]        다음 내용을 새 쪽에서 시작
 //   [자르는 선]      가정통신문 회신서 위 자르는 선
 //   **굵게**         줄 안 굵게
@@ -283,6 +284,14 @@ function blocks(lines) {
       else out.push({ t: 'evidence', ...parseEvidence(g[2].trim(), body) });
       continue;
     }
+    if ((g = s.match(/^\[사진\s*(\d)?\s*열?\s*\]$/))) {
+      const body = [];
+      i++;
+      while (i < lines.length && lines[i].trim()) body.push(lines[i++].trim());
+      out.push({ t: 'photos', cols: Math.min(4, Math.max(1, +(g[1] || 0) || Math.min(3, body.length) || 1)),
+        items: body.map(x => { const [f, ...c] = x.split('|'); return { file: f.trim(), caption: c.join('|').trim() }; }) });
+      continue;
+    }
     if ((g = s.match(/^\[(추진 ?일정|일정표|체계도)\s*([^\]]*)\]$/))) {
       // 다음 빈 줄까지가 한 덩어리
       const body = [];
@@ -473,7 +482,7 @@ function bullet(d, b) {
   const top = b.lv === 0 && d.kind === '계획서';
   const prev = d.gapTop(b.lv === 0 ? 1.6 : 0.4);
   const cpo = { size: top ? Z.body + 0.2 : Z.body, color: b.lv === 0 ? C.ink : C.text, font: top ? F.head : L.font.body };
-  d.add(d.para(`${b.mark}⇥${b.text}`, { align: 'JUSTIFY', line: L.line.bullet, first, hang: ws[b.lv], prev, tab: 1 }, cpo));
+  d.add(d.para(`${b.mark}⇥${b.text}`, { align: 'JUSTIFY', line: L.line.bullet, first, hang: ws[b.lv], prev, tab: 1, keepNext: !!b.keepNext }, cpo));
 }
 // 공문 항목: 1.은 왼쪽 끝, 아래 단계는 한 글자(2타)씩 들어가고, 줄을 넘긴 글은 항목 글 첫 자리에 맞춘다
 function item(d, b) {
@@ -574,6 +583,40 @@ function dataTable(d, b) {
   });
   const hs = heights.map(h => +h.toFixed(2));
   d.table(cols, out, hs, { flow: long(hs), repeat: long(hs), prev: d.gapTop(1.5), next: 1.5 });
+}
+// 사진 표: 칸마다 사진(가운데) + 설명 한 줄. 사진은 칸 너비에 맞추고 높이는 4:3 칸 안에 들어가게 줄인다
+function photos(d, b) {
+  const { Z, C } = d;
+  // 칸 너비는 열 수(b.cols)로 정하고, 사진이 그보다 적으면 표를 그만큼만 그려 가운데에 둔다(빈 칸 없이)
+  const cw = +(d.W / b.cols).toFixed(2), n = Math.min(b.cols, b.items.length), cols = Array(n).fill(cw);
+  const boxW = cw - 4, boxH = Math.min(boxW * 0.75, b.cols === 1 ? 110 : 70);
+  const thin = ['SOLID', 0.12, d.kind === '공문' ? '#000000' : C.line];
+  const rows = [], heights = [];
+  for (let r = 0; r < b.items.length; r += n) {
+    const row = [];
+    for (let k = 0; k < n; k++) {
+      const it = b.items[r + k];
+      let paras;
+      if (!it) paras = d.para(' ', { align: 'CENTER', line: 100 }, { size: Z.table }, { inCell: true });
+      else {
+        const file = path.resolve(d.baseDir || '.', it.file);
+        let pic = null;
+        try {
+          if (fs.existsSync(file)) {
+            const img = d.album.add(file);
+            const k_ = Math.min(boxW / img.w, boxH / img.h);
+            pic = require('./photo').picXml(d.oid++, img.name, +(img.w * k_).toFixed(2), +(img.h * k_).toFixed(2), img.w, img.h, it.caption || '사진');
+          } else d.album.warn.push(`사진 없음: ${it.file} (자리만 비워 둠)`);
+        } catch (e) { d.album.warn.push(e.message); }
+        const picP = pic ? `<hp:p id="${d.pid++}" paraPrIDRef="${d.H.pp({ align: 'CENTER', line: 100 })}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${d.H.cp({ size: 10 })}">${pic}<hp:t/></hp:run></hp:p>`
+          : d.para(`(사진: ${it.file})`, { align: 'CENTER', line: 100 }, { size: Z.table, color: '#C00000' }, { inCell: true });
+        paras = picP + d.para(it.caption || ' ', { align: 'CENTER', line: 120 }, { size: Z.table - 0.5, color: C.text }, { inCell: true });
+      }
+      row.push({ paras, bf: d.H.bf({ l: thin, r: thin, t: thin, b: thin }), margin: [1.5, 1.5, 1.5, 1.5] });
+    }
+    rows.push(row); heights.push(+(boxH + 3 + Z.table * PT * 1.4 + 3).toFixed(2));
+  }
+  d.table(cols, rows, heights, { align: 'CENTER', prev: d.gapTop(1.5), next: 1.5 });
 }
 // 색 섞기: tint는 흰색 쪽으로 k만큼, shade는 검정 쪽으로 k만큼
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -906,13 +949,16 @@ function main() {
   const get = n => entries.find(e => e.name === n);
   const H = new Header(get('Contents/header.xml').data.toString('utf8'));
   const d = new Doc(kind, H, look);
+  d.baseDir = path.dirname(path.resolve(inp));
+  d.album = new (require('./photo').Album)();
   const bl = blocks(lines);
+  bl.forEach((b, i) => { if (b.t === 'photos' && i && bl[i - 1].t === 'bullet') bl[i - 1].keepNext = true; });   // 사진 위 글머리는 사진과 같은 쪽에
 
   titleBlock(d, meta);
   let cutDone = false, closed = false;
   for (const b of bl) {
     if (b.t === 'cut' && kind === '가정통신문' && !closed) { closing(d, meta); closed = true; }
-    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable, gantt, system, summary, evidence,
+    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable, gantt, system, summary, evidence, photos,
       break: () => { d.pendingBreak = true; }, cut: x => { cut(x); cutDone = true; } })[b.t](d, b);
   }
   if (kind === '가정통신문' && !closed) closing(d, meta);
@@ -940,12 +986,13 @@ function main() {
 
   let hpf = get('Contents/content.hpf').data.toString('utf8');
   hpf = hpf.replace(/<opf:title>[^<]*<\/opf:title>/, `<opf:title>${esc(meta.제목 || '')}</opf:title>`);
+  hpf = d.album.manifest(hpf);
   const files = entries.map(e => {
     if (e.name === 'Contents/header.xml') return { ...e, data: Buffer.from(header, 'utf8') };
     if (e.name === 'Contents/section0.xml') return { ...e, data: Buffer.from(sec, 'utf8') };
     if (e.name === 'Contents/content.hpf') return { ...e, data: Buffer.from(hpf, 'utf8') };
     return e;
-  });
+  }).concat(d.album.entries().map(e => ({ ...e, stored: true })));
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   writeZip(out, files);
 
@@ -955,6 +1002,8 @@ function main() {
   lines.forEach((l, i) => { const s = l.trim().replace(/^○\s/, ''); if (/○/.test(s)) fills.push(`본문 ${i + 1}줄: ${s.slice(0, 50)}`); });
   console.log(`만듦: ${out} (${kind}, 블록 ${bl.length}개, 표 ${bl.filter(b => b.t === 'table').length}개)`);
   console.log('점검: XML 짝, 모양 번호, 표 줄 이상 없음');
+  if (d.album.items.length) console.log(`사진 ${d.album.items.length}장(사진 정보 GPS·기기·날짜는 뗌)`);
+  if (d.album.warn.length) console.log('사진 알림:\n  ' + d.album.warn.join('\n  '));
   const warn = lint(meta, lines, kind, bl);
   if (warn.length) console.log(`표기 점검 ${warn.length}곳(references/문서_규칙.md):\n  ` + warn.join('\n  '));
   if (fills.length) console.log(`채울 ○ ${fills.length}곳:\n  ` + fills.slice(0, 30).join('\n  '));

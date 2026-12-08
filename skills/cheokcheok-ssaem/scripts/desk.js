@@ -9,6 +9,7 @@
 //   node desk.js samples [작업함]                   샘플 서랍 다시 읽기 → 샘플/샘플목록.md
 //   node desk.js new <기안문|계획서|지도안|가정통신문> "<제목>" [찾을 말…] [--sample <샘플 경로>]
 //                                                   새 건 폴더 + 틀(학교 정보) + 가장 비슷한 샘플(한글이면 바탕 사본·문단 목록)
+//   node desk.js new 사업 "<제목>"                 공문 없이 시작하는 사업: 단계 폴더(1_공문~5_결과, 사진) + 진행.md (case.js)
 //   node desk.js status "<제목 일부>" <작성 중|완료|제출>   건 상태 바꾸기 → 문서목록.md
 //   node desk.js where                              기억한 작업함 폴더
 //
@@ -215,6 +216,17 @@ function scan(dir, opt = {}) {
       const label = r.종류.replace(/\(.*$/, '').replace(/\s/g, '');
       const named = S.caseDir(dir, ymd(today), label, r.제목 || base);
       fs.renameSync(outDir, named);
+      if (r.종류 === '받은 공문') {
+        // 공문 한 건 = 단계 폴더 하나: 1_공문(사본·요점) 2_기안(회신 틀) 3_계획(계획 틀) 4_안내(통신문 틀) 5_결과 사진
+        const C = require('./case');
+        C.start(named);
+        const mv = (n, to) => { const a = path.join(named, n); if (fs.existsSync(a)) fs.renameSync(a, path.join(named, to, n)); };
+        for (const n of fs.readdirSync(named)) if (/^공문요점|_사본\.hwpx$|^PDF읽기/.test(n)) mv(n, '1_공문');
+        mv('틀_회신.md', '2_기안'); mv('틀_계획.md', '3_계획'); mv('틀_통신문.md', '4_안내');
+        fs.copyFileSync(f, path.join(named, '1_공문', path.basename(f)));   // 원본은 넣는곳에 그대로, 사본을 건 폴더에
+        C.status(named);
+        r.다음 = `${r.다음} → 건 폴더의 단계 폴더(1_공문~5_결과, 사진)와 진행.md`;
+      }
       r.결과 = path.relative(dir, named);
       r.할일.forEach(t => { t.결과 = r.결과; });
       S.addCase(dir, { 날짜: ymd(today), 종류: r.종류, 제목: r.제목 || path.basename(f), 상태: '받음', 샘플: '', 폴더: r.결과, 원본: path.relative(dir, f) });
@@ -276,6 +288,13 @@ if (require.main === module) {
       const list = S.indexSamples(d);
       const by = list.reduce((m, x) => ((m[x.kind] = (m[x.kind] || 0) + 1), m), {});
       console.log(`샘플 ${list.length}개: ${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ') || '없음'} → ${path.join(d, SUB.samples, '샘플목록.md')}`);
+    } else if (pos[0] === 'new' && /^(사업|행사|건)$/.test(pos[1]) && pos[2]) {
+      // 받은 공문 없이 시작하는 사업(학교 자체 행사 등): 단계 폴더만 만든다
+      const d = path.resolve(deskArg || loadConf().desk || '');
+      const dirN = S.caseDir(d, ymd(parseToday(today)), '사업', pos[2]);
+      require('./case').start(dirN);
+      S.addCase(d, { 날짜: ymd(parseToday(today)), 종류: '사업', 제목: pos[2], 상태: '작성 중', 샘플: '', 폴더: path.relative(d, dirN) });
+      console.log(`새 사업: ${path.relative(d, dirN)}\n  1_공문 2_기안 3_계획 4_안내 5_결과 사진 + 진행.md`);
     } else if (pos[0] === 'new' && pos[1] && pos[2]) {
       const d = path.resolve(deskArg || loadConf().desk || '');
       const kind = S.KIND_OF(pos[1]) || pos[1];
