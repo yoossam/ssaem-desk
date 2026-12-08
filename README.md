@@ -47,7 +47,7 @@ description: 이 스킬이 무엇을 하고 언제 써야 하는지 한두 문�
 |------|------|
 | `hwp-template-fill` | 한글 양식(.hwp/.hwpx)의 표·서식은 그대로 두고 칸만 채움 (수업지도안 등) |
 | `hwpx-format-clone` | .hwpx 양식을 복제해 본문만 바꾸는 엔진 (`hwp-template-fill`이 사용) |
-| [`cheokcheok-ssaem`](skills/cheokcheok-ssaem/README.md) (척척쌤) | 학교 문서 비서. 작년 문서·받은 공문·받은 양식·PDF 붙임·메모에서 출발해 교수·학습 과정안, 학교 계획서, 공문서를 학교가 받는 형식 그대로 한글 파일(.hwpx)로. 작년 문서는 연도·날짜·요일을 올해로 맞추고 바뀐 사실만 묻는다(글자 모양 그대로). 받은 공문은 할 일 표(기한 D-day)와 회신 기안·계획서·가정통신문 틀로. 작업함의 샘플 폴더에 둔 학교 문서 중 가장 비슷한 것을 바탕으로 새 문서를 만들고, 한 건마다 폴더로 관리한다(넣는곳의 새 파일도 자동 확인). 처음 쓰는 문서는 틀을 모아 빠진 것만 묻고 만든다. 지도안은 학교 양식 그대로(칸 채우기·바꿔 쓰기, 성취기준 원문 대조), 계획서·기안문·가정통신문은 새로 짜고 공문은 에듀파인 본문도 준다. 100점 자체 평가와 보완 (Node만 필요, 쪽 그림·.hwp는 선택) |
+| [`cheokcheok-ssaem`](skills/cheokcheok-ssaem/README.md) (척척쌤) | 학교 문서 비서. 작년 문서·받은 공문·받은 양식·PDF 붙임·메모에서 출발해 교수·학습 과정안, 학교 계획서, 공문서를 학교가 받는 형식 그대로 한글 파일(.hwpx)로. 작년 문서는 연도·날짜·요일을 올해로 맞추고 바뀐 사실만 묻는다(글자 모양 그대로). 받은 공문은 할 일 표(기한 D-day)와 회신 기안·계획서·가정통신문 틀로, 기한·기안 올릴 날·운영 기간은 일정표와 구글 캘린더로. 공문 한 건은 폴더 하나에서 계획 → 안내장 → 실적·사진 → 결과 보고까지. 작업함의 샘플 폴더에 둔 학교 문서 중 가장 비슷한 것을 바탕으로 새 문서를 만들고, 한 건마다 폴더로 관리한다(넣는곳의 새 파일도 자동 확인). 처음 쓰는 문서는 틀을 모아 빠진 것만 묻고 만든다. 지도안은 학교 양식 그대로(칸 채우기·바꿔 쓰기, 성취기준 원문 대조), 계획서·기안문·가정통신문은 새로 짜고 공문은 에듀파인 본문도 준다. 100점 자체 평가와 보완 (Node만 필요, 쪽 그림·.hwp는 선택) |
 
 ## 척척쌤 한눈에 보기
 
@@ -58,6 +58,8 @@ description: 이 스킬이 무엇을 하고 언제 써야 하는지 한두 문�
 | ![계획서](skills/cheokcheok-ssaem/docs/sample-plan.png) | ![기안문](skills/cheokcheok-ssaem/docs/sample-official.png) | ![가정통신문](skills/cheokcheok-ssaem/docs/sample-letter.png) |
 
 [![지도안 설명](skills/cheokcheok-ssaem/docs/overview-top.png)](skills/cheokcheok-ssaem/README.md)
+
+**사용법(선생님용, 예시와 어디까지 되나)**: [skills/cheokcheok-ssaem/사용법.md](skills/cheokcheok-ssaem/사용법.md)
 
 스펙·적용 방법·설명서: [skills/cheokcheok-ssaem/README.md](skills/cheokcheok-ssaem/README.md)
 
