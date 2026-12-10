@@ -95,7 +95,7 @@ function desktopDir() {
 }
 function init(dir) {
   dir = path.resolve(dir);
-  fs.mkdirSync(H.stateDir(dir), { recursive: true });   // 옛 작업함(.척척쌤)이면 그대로
+  fs.mkdirSync(H.stateDir(dir), { recursive: true });   // 옛 이름으로 쓰던 작업함이면 그대로
   for (const s of [SUB.in, SUB.out, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
   const info = path.join(dir, '학교정보.md');
   if (!fs.existsSync(info)) fs.writeFileSync(info, SCHOOL_TPL);

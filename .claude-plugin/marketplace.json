@@ -1,7 +1,7 @@
 {
   "name": "ssaem-desk",
   "owner": { "name": "yoossam" },
-  "description": "쌤데스크 — 선생님 책상 하나에서 공문서부터 교수·학습 과정안까지(예전 이름 척척쌤)",
+  "description": "쌤데스크 — 선생님 책상 하나에서 공문서부터 교수·학습 과정안까지",
   "plugins": [
     {
       "name": "ssaem-desk",

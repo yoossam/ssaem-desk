@@ -92,13 +92,13 @@ function main() {
   for (const k of which) {
     const d = AGENTS[k].dir;
     if (path.resolve(d) === path.resolve(SRC)) { console.log(`  ${AGENTS[k].label}: 이미 이 자리에서 돌리는 중 → 건너뜀`); continue; }
-    const old = path.join(path.dirname(d), OLD_NAME);   // 옛 이름(척척쌤) 사본: 두 스킬이 함께 켜지지 않게 지운다
+    const old = path.join(path.dirname(d), OLD_NAME);   // 옛 이름 사본: 두 스킬이 함께 켜지지 않게 지운다
     clear(d);
     if (fs.existsSync(old)) {
       const oldR = path.join(old, '.renderer'), newR = path.join(d, '.renderer');
       if (fs.existsSync(oldR) && !fs.existsSync(newR)) { fs.mkdirSync(d, { recursive: true }); fs.renameSync(oldR, newR); }   // 옛 사본 안의 렌더러는 옮겨 쓴다
       fs.rmSync(old, { recursive: true, force: true });
-      console.log(`  ${AGENTS[k].label}: 옛 척척쌤(${OLD_NAME}) 지움`);
+      console.log(`  ${AGENTS[k].label}: 옛 이름 사본(${OLD_NAME}) 지움`);
     }
     copyDir(SRC, d);
     console.log(`  ${AGENTS[k].label}: ${d}`);
