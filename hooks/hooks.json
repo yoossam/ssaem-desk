@@ -1,0 +1,13 @@
+{
+  "description": "쌤데스크: 작업함이 없으면 바탕화면에 만들고, 넣는곳의 새 파일을 확인한다",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/ssaem-desk/scripts/desk.js\" ensure --quiet && node \"${CLAUDE_PLUGIN_ROOT}/skills/ssaem-desk/scripts/desk.js\" scan --quiet", "timeout": 60 }
+        ]
+      }
+    ]
+  }
+}

@@ -3,6 +3,8 @@
 //
 //   node desk.js init <작업함 폴더>                 폴더 만들기(넣는곳·문서·샘플/<종류>·학교정보.md) + 이 폴더를 기억
 //   node desk.js init --desktop [이름]              바탕화면에 '쌤데스크' 만들기(윈도 OneDrive 바탕 화면도 찾음)
+//   node desk.js ensure [--quiet]                   작업함이 없을 때만 바탕화면에 만든다(설치·세션 시작 때). 있으면 그대로 둔다
+//   node desk.js ensure --off | --on                자동 만들기 끄기·켜기(끄면 init으로 직접 만든다)
 //   node desk.js scan [작업함 폴더] [--today 2027. 3. 12.] [--quiet]
 //                                                   새 파일 확인 → 문서/<날짜>_<종류>_<제목>/에 첫 단계 결과, 오늘_확인.md, 할일.md
 //   node desk.js done "<할 일 일부>" [작업함]     끝낸 할 일 지우기
@@ -111,6 +113,18 @@ function init(dir) {
   const c = loadConf(); c.desk = dir; saveConf(c);
   return dir;
 }
+
+// 작업함이 없을 때만 바탕화면에 만든다. 이미 정한 작업함은 건드리지 않고, 자동 만들기를 껐거나
+// 클라우드 세션(선생님 컴퓨터가 아닌 곳)에서는 만들지 않는다.
+function ensure() {
+  const c = loadConf();
+  if (c.desk && fs.existsSync(c.desk)) return { made: false, dir: c.desk, why: '있음' };
+  if (c.desk) return { made: false, dir: c.desk, why: '없어짐' };            // 선생님이 지웠을 수 있으니 다시 만들지 않는다
+  if (c.autoDesk === false) return { made: false, why: '꺼짐' };
+  if (process.env.CLAUDE_CODE_REMOTE === 'true' || process.env.SSAEM_DESK_NO_AUTO) return { made: false, why: '클라우드' };
+  return { made: true, dir: init(path.join(desktopDir(), '쌤데스크')) };
+}
+const setAuto = on => { const c = loadConf(); c.autoDesk = on; saveConf(c); };
 
 function schoolInfo(dir) {
   const f = path.join(dir, '학교정보.md');
@@ -346,7 +360,16 @@ if (require.main === module) {
     if (pos[0] === 'init' && (pos[1] || a.includes('--desktop'))) {
       const d = init(a.includes('--desktop') ? path.join(desktopDir(), pos[1] || '쌤데스크') : pos[1]);
       console.log(`작업함을 만들었습니다: ${d}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
+    } else if (pos[0] === 'ensure') {
+      if (a.includes('--off') || a.includes('--on')) { setAuto(a.includes('--on')); console.log(`작업함 자동 만들기: ${a.includes('--on') ? '켬' : '끔'}`); }
+      else {
+        const r = ensure();
+        if (r.made) console.log(`쌤데스크 작업함을 바탕화면에 만들었습니다: ${r.dir}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
+        else if (!quiet) console.log({ 있음: `작업함: ${r.dir} (이미 있음)`, 없어짐: `기억한 작업함이 없어졌습니다: ${r.dir} — 다시 만들려면 node desk.js init "${r.dir}"`, 꺼짐: '작업함 자동 만들기가 꺼져 있습니다(켜기: node desk.js ensure --on)', 클라우드: '클라우드 세션이라 바탕화면 작업함을 만들지 않았습니다' }[r.why]);
+      }
     } else if (pos[0] === 'scan') {
+      const want = path.resolve(pos[1] || loadConf().desk || '.');
+      if (quiet && !fs.existsSync(path.join(want, SUB.in))) process.exit(0);   // 세션 시작 훅: 작업함이 없으면 조용히
       const r = scan(pos[1], { today });
       if (quiet && !r.found.length) process.exit(0);
       console.log(`작업함 확인 (${fmtD(r.today)}): 새 파일 ${r.found.length}개`);
@@ -387,7 +410,7 @@ if (require.main === module) {
       console.log(hit.length ? `상태 '${pos[2]}': ${hit.map(c => c.제목).join(', ')}` : `'${pos[1]}'에 맞는 건이 없음`);
     } else if (pos[0] === 'where') {
       console.log(loadConf().desk || '기억한 작업함이 없습니다. node desk.js init <폴더>');
-    } else { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 26).join('\n')); process.exitCode = 2; }
+    } else { console.log(fs.readFileSync(__filename, 'utf8').split("\n").slice(1, 28).join('\n')); process.exitCode = 2; }
   } catch (e) { console.error('오류:', e.message); process.exitCode = 1; }
 }
 function done(dir, what) {
@@ -400,4 +423,4 @@ function done(dir, what) {
   fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
   return hit;
 }
-module.exports = { done, init, scan, handle, targetYear, schoolInfo };
+module.exports = { done, init, ensure, setAuto, scan, handle, targetYear, schoolInfo };

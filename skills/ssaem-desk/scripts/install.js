@@ -4,6 +4,7 @@
 //   node install.js                       이 컴퓨터에 있는 에이전트를 찾아 모두 설치 (없으면 셋 다)
 //   node install.js --for claude,codex    고른 에이전트만 (claude | codex | gemini | agents | all)
 //   node install.js --no-renderer         쪽 그림·.hwp·PDF 도구(렌더러) 준비를 건너뛴다
+//   node install.js --no-desk             바탕화면 작업함을 만들지 않는다(자동 만들기도 끔. 나중에: desk.js init)
 //   node install.js --remove              설치한 사본을 지운다 (작업함·렌더러는 남긴다)
 //   node install.js --zip [ssaem-desk.zip]   Claude 앱(설정 → 기능 → 스킬)에 올릴 ZIP 만들기 (파이썬 3 필요)
 //
@@ -113,9 +114,18 @@ function main() {
     const r = spawnSync(process.execPath, [path.join(__dirname, 'setup-renderer.js'), '--shared'], { stdio: 'inherit' });
     if (r.status !== 0) console.log('렌더러 준비가 끝나지 않음: 쪽 그림·.hwp 변환·PDF 읽기만 못 하고 나머지는 된다. 나중에 setup-renderer.js --shared 로 다시.');
   }
+  // 작업함: 아직 없으면 바탕화면에 '쌤데스크'를 만든다(이미 정한 작업함은 그대로)
+  const D = require('./desk');
+  let desk;
+  if (a.includes('--no-desk')) { D.setAuto(false); console.log('작업함: 만들지 않음(--no-desk). 나중에 "작업함 만들어 줘" 또는 node desk.js init --desktop'); }
+  else {
+    const r = D.ensure();
+    desk = r.dir;
+    console.log({ true: `작업함: 바탕화면에 만들었습니다 → ${r.dir}`, 있음: `작업함: 이미 있음 → ${r.dir}`, 없어짐: `작업함: 기억한 폴더가 없어졌습니다(${r.dir}). 다시 만들려면 node desk.js init "${r.dir}"`, 꺼짐: '작업함: 자동 만들기가 꺼져 있어 만들지 않음(켜기: node desk.js ensure --on)', 클라우드: '작업함: 클라우드 세션이라 만들지 않음' }[r.made ? 'true' : r.why]);
+  }
   console.log('\n다음:');
   for (const k of which) console.log(`  - ${AGENTS[k].label}: ${HOW[k]}`);
-  console.log('  - 작업함을 쓰려면 아무 에이전트에서나 "작업함 만들어 줘" (작업함 설정은 모든 에이전트가 함께 쓴다).');
+  if (desk) console.log(`  - 받은 공문·작년 문서는 ${path.join(desk, '넣는곳')} 에 넣고 "작업함 확인해 줘". 학교정보.md를 한 번 채워 두면 틀에 미리 들어간다.`);
 }
 
 if (require.main === module) {

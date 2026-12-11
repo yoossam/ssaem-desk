@@ -66,7 +66,7 @@
 
 ## 4. 작업함: 샘플을 참고해 만들고, 한 건마다 폴더로
 
-컴퓨터에 폴더 하나를 작업함으로 정해 두세요("작업함 만들어 줘").
+설치하면 바탕화면에 `쌤데스크` 작업함이 저절로 생깁니다(이미 있으면 그대로, 다른 곳에 두려면 "작업함을 ○○에 만들어 줘").
 
 ```
 쌤데스크/
@@ -146,6 +146,7 @@ Claude에 **구글 캘린더 연결**(claude.ai 설정 → 커넥터)을 켜 두
 | **Claude 앱** (claude.ai 채팅, 데스크톱·모바일) | `ssaem-desk.zip`을 설정 → 기능 → 스킬에 올리기 | 코드 실행을 켜고 그냥 부탁. 파일은 채팅에 첨부 |
 
 - 공개 저장소라 GitHub 로그인 없이 위 한 줄로 설치합니다.
+- **바탕화면 작업함은 저절로 생깁니다.** `install.js`는 설치 끝에, Claude Code 플러그인은 다음 세션을 열 때, Codex·Gemini CLI는 처음 쓸 때 바탕화면에 `쌤데스크` 폴더를 만듭니다. 이미 작업함이 있으면 그대로 두고, 원하지 않으면 `install.js --no-desk` 또는 `desk.js ensure --off`.
 - **ZIP 만들기**: `node scripts/install.js --zip`이 `ssaem-desk.zip`을 만듭니다(설명 그림은 빼고 0.4MB).
 - **한 번에 여러 에이전트**: 저장소를 받아 `node claude-skills/skills/ssaem-desk/scripts/install.js`를 돌리면, 컴퓨터에 있는 Claude Code·Codex·Gemini CLI를 찾아 스킬 폴더(`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/skills`)에 한꺼번에 넣고 렌더러도 받습니다. 고르려면 `--for claude,codex,gemini`, 지우려면 `--remove`. 업데이트는 `git pull` 뒤 다시 돌립니다.
 - **렌더러(선택)**: 쪽 그림·`.hwp` 받기·PDF 자동 읽기 도구는 처음 필요할 때 에이전트가 `setup-renderer.js`로 한 번 받습니다(몇 분). `~/.ssaem-desk/renderer`에 생겨 모든 앱이 함께 쓰고, 스킬을 업데이트해도 남습니다.
