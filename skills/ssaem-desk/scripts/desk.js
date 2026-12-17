@@ -17,6 +17,7 @@
 //
 // 작업함 모양:
 //   <작업함>/넣는곳/      받은 공문, 작년 문서, 양식, PDF 붙임, 메모(.txt)를 넣는 곳 (원본은 건드리지 않는다)
+//                         이름을 '모으는 함'으로 바꿔 써도 된다. 그때는 맨 위에 놓은 파일만 새 파일로 본다(하위 폴더는 모아 둔 자료)
 //   <작업함>/문서/        한 건마다 <날짜>_<종류>_<제목>/ 폴더(받은 파일도, 새로 만든 문서도). 문서목록.md에 모은다
 //   <작업함>/샘플/<종류>/ 전에 쓴 좋은 문서(기안문·계획서·지도안·가정통신문). 새 문서를 만들 때 가장 비슷한 것을 참조
 //   <작업함>/학교정보.md  학교 이름·교장·부서·주소·학급 수 등. 틀에 미리 채운다(모르는 칸은 비워 둠)
@@ -42,6 +43,9 @@ const H = require('./home');
 const CONF = H.CONF;
 const WD = '일월화수목금토';
 const SUB = { in: '넣는곳', out: '문서', samples: '샘플', state: H.STATE };
+const COLLECT = '모으는 함';
+// 받는 폴더: '모으는 함'이 있으면 그것, 없으면 '넣는곳'. 둘 다 없으면 null
+const inboxName = dir => [COLLECT, SUB.in].find(n => { const st = fs.statSync(path.join(dir, n), { throwIfNoEntry: false }); return st && st.isDirectory(); }) || null;
 const S = require('./samples');
 const SCH = require('./schedule');
 
@@ -98,7 +102,7 @@ function desktopDir() {
 function init(dir) {
   dir = path.resolve(dir);
   fs.mkdirSync(H.stateDir(dir), { recursive: true });   // 옛 이름으로 쓰던 작업함이면 그대로
-  for (const s of [SUB.in, SUB.out, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
+  for (const s of [inboxName(dir) || SUB.in, SUB.out, ...Object.keys(S.BRIEF_KIND).map(k => path.join(SUB.samples, k))]) fs.mkdirSync(path.join(dir, s), { recursive: true });
   const info = path.join(dir, '학교정보.md');
   if (!fs.existsSync(info)) fs.writeFileSync(info, SCHOOL_TPL);
   const readme = path.join(dir, '읽어주세요.md');
@@ -135,14 +139,29 @@ function schoolInfo(dir) {
 }
 
 const fileKey = f => { const st = fs.statSync(f); return crypto.createHash('sha1').update(`${path.basename(f)}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16); };
-function walk(dir) {
+function walk(dir, deep = true) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.') || e.name.startsWith('~$')) continue;          // 숨김, 한글·오피스 임시 파일
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...walk(p)); else out.push(p);
+    if (e.isDirectory()) { if (deep) out.push(...walk(p)); }
+    else if (deep || fs.statSync(p, { throwIfNoEntry: false })?.isFile()) out.push(p);      // 폴더로 가는 바로가기(링크)도 폴더로 본다
   }
   return out;
+}
+// 같은 폴더를 보는 감시 프로그램(쌤보드 tools/desk-watch)이 있으면, 여기서 처리한 파일을 그 목록에도 적어 두 번 처리하지 않게 한다.
+// 열쇠는 그 프로그램이 쓰는 것과 같아야 한다: [이름, inode, 만든 시각, 크기, 고친 시각]
+function tellWatcher(dir, done) {
+  const f = path.join(H.stateDir(dir), '감시목록.json');
+  if (!done.length || !fs.existsSync(f)) return;
+  try {
+    const seen = JSON.parse(fs.readFileSync(f, 'utf8'));
+    for (const { file, to } of done) {
+      const st = fs.lstatSync(file);
+      seen[JSON.stringify([path.basename(file).normalize(), st.ino, st.birthtimeMs > 0 ? st.birthtimeMs : st.mtimeMs, st.size, st.mtimeMs])] = to;
+    }
+    fs.writeFileSync(f + '.새', JSON.stringify(seen, null, 2)); fs.renameSync(f + '.새', f);
+  } catch (e) { console.error(`감시목록에 적지 못함: ${e.message}`); }
 }
 const { python } = require('./py');
 const quietly = fn => { const log = console.log; console.log = () => {}; try { return fn(); } finally { console.log = log; } };
@@ -269,14 +288,15 @@ function handle(file, outDir, ctx) {
 
 function scan(dir, opt = {}) {
   dir = path.resolve(dir || loadConf().desk || '');
-  if (!dir || !fs.existsSync(path.join(dir, SUB.in))) throw new Error(`작업함을 찾지 못함: ${dir || '(없음)'} — 'node desk.js init <폴더>'로 먼저 만든다`);
+  const inbox = dir && inboxName(dir);
+  if (!inbox) throw new Error(`작업함을 찾지 못함: ${dir || '(없음)'} — 'node desk.js init <폴더>'로 먼저 만든다`);
   const today = parseToday(opt.today);
   const ctx = { dir, today, todayStr: fmtD(today), target: targetYear(today), info: schoolInfo(dir) };
   const stateF = path.join(H.stateDir(dir), '확인목록.json');
   const state = fs.existsSync(stateF) ? JSON.parse(fs.readFileSync(stateF, 'utf8')) : { files: {}, tasks: [] };
-  const found = [];
+  const found = [], done = [];
   const scanDocs = [];   // 이번 확인에서 받은 공문(붙임을 그 건 폴더로)
-  const files = walk(path.join(dir, SUB.in)).sort((a, b) => isAttach(a) - isAttach(b));
+  const files = walk(path.join(dir, inbox), inbox !== COLLECT).sort((a, b) => isAttach(a) - isAttach(b));
   for (const f of files) {
     const key = fileKey(f);
     if (state.files[key]) continue;
@@ -286,7 +306,7 @@ function scan(dir, opt = {}) {
         let ra;
         try { ra = attachTo(f, doc, ctx); } catch (e) { ra = { 파일: path.basename(f), 종류: '붙임(읽기 실패)', 다음: e.message, 할일: [], 결과: path.relative(dir, doc.dir) }; }
         state.files[key] = { 파일: path.relative(dir, f), 확인: ymd(today), 종류: ra.종류, 결과: ra.결과 };
-        found.push(ra);
+        found.push(ra); if (ra.결과) done.push({ file: f, to: ra.결과 });
         continue;
       }
     }
@@ -322,10 +342,11 @@ function scan(dir, opt = {}) {
     const same = state.tasks.some(t => r.할일.length && t.공문 === r.할일[0].공문);
     if (same) r.다음 = `같은 공문이 이미 작업함에 있음(할 일은 한 번만 셈). ${r.다음}`;
     else state.tasks.push(...r.할일);
-    found.push(r);
+    found.push(r); if (r.결과 && fs.existsSync(path.join(dir, r.결과))) done.push({ file: f, to: r.결과 });   // 건 폴더가 생긴 것만(메모는 폴더가 없다)
   }
   fs.mkdirSync(H.stateDir(dir), { recursive: true });
   fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
+  tellWatcher(dir, done);
   found.forEach(r => { delete r._doc; delete r._ts; });
   // 일정.md·쌤데스크일정.ics, 캘린더에 넣을 일정
   let cal = { ops: [] };
@@ -359,7 +380,7 @@ if (require.main === module) {
   try {
     if (pos[0] === 'init' && (pos[1] || a.includes('--desktop'))) {
       const d = init(a.includes('--desktop') ? path.join(desktopDir(), pos[1] || '쌤데스크') : pos[1]);
-      console.log(`작업함을 만들었습니다: ${d}\n  넣는곳/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
+      console.log(`작업함을 만들었습니다: ${d}\n  ${inboxName(d)}/ 에 파일을 넣고 "작업함 확인해 줘"라고 하세요. 학교정보.md를 채우면 틀에 미리 들어갑니다.`);
     } else if (pos[0] === 'ensure') {
       if (a.includes('--off') || a.includes('--on')) { setAuto(a.includes('--on')); console.log(`작업함 자동 만들기: ${a.includes('--on') ? '켬' : '끔'}`); }
       else {
@@ -369,7 +390,7 @@ if (require.main === module) {
       }
     } else if (pos[0] === 'scan') {
       const want = path.resolve(pos[1] || loadConf().desk || '.');
-      if (quiet && !fs.existsSync(path.join(want, SUB.in))) process.exit(0);   // 세션 시작 훅: 작업함이 없으면 조용히
+      if (quiet && !inboxName(want)) process.exit(0);   // 세션 시작 훅: 작업함이 없으면 조용히
       const r = scan(pos[1], { today });
       if (quiet && !r.found.length) process.exit(0);
       console.log(`작업함 확인 (${fmtD(r.today)}): 새 파일 ${r.found.length}개`);
@@ -423,4 +444,4 @@ function done(dir, what) {
   fs.writeFileSync(stateF, JSON.stringify(state, null, 1));
   return hit;
 }
-module.exports = { done, init, ensure, setAuto, scan, handle, targetYear, schoolInfo };
+module.exports = { inboxName, done, init, ensure, setAuto, scan, handle, targetYear, schoolInfo };
