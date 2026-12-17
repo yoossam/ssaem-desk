@@ -7,7 +7,7 @@
       "name": "ssaem-desk",
       "source": "./",
       "description": "쌤데스크 — 공문서·교수학습과정안·계획서·가정통신문을 학교 형식 그대로 한글 파일로, 공문 기한은 캘린더로",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "strict": false,
       "skills": ["./skills/ssaem-desk"]
     }

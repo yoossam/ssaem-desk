@@ -125,7 +125,7 @@ function main() {
   }
   console.log('\n다음:');
   for (const k of which) console.log(`  - ${AGENTS[k].label}: ${HOW[k]}`);
-  if (desk) console.log(`  - 받은 공문·작년 문서는 ${path.join(desk, '넣는곳')} 에 넣고 "작업함 확인해 줘". 학교정보.md를 한 번 채워 두면 틀에 미리 들어간다.`);
+  if (desk) console.log(`  - 받은 공문·작년 문서는 ${path.join(desk, D.inboxName(desk) || '넣는곳')} 에 넣고 "작업함 확인해 줘". 학교정보.md를 한 번 채워 두면 틀에 미리 들어간다.`);
 }
 
 if (require.main === module) {
