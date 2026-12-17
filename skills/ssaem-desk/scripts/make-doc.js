@@ -18,6 +18,8 @@
 //   [추진 일정 3~2]  다음 빈 줄까지 "추진 내용 | 하는 달(3~5, 9) | 비고" 줄들. 월별 막대표
 //   [요약: 제목]     다음 빈 줄까지 한 줄에 한 항목(①② 번호). 계획서 맨 앞 핵심 요약
 //   [근거 상자: 제목] 다음 빈 줄까지 "값 | 단위 | 이름" 줄(2~4개) + "자료: …", "주: …"
+//   [막대그래프: 제목] 다음 빈 줄까지 "이름 | 값 | 덧붙임" 줄들(2~15개). 값은 41.2%, 320명처럼
+//   [띠그래프: 제목]  첫 줄 "문항 | 보기 | 보기 …", 다음 줄부터 "문항 | 비율 | 비율 …". 줄마다 합이 100%쯤
 //   표 칸 합치기     칸에 < 만 쓰면 왼쪽 칸과, ^ 만 쓰면 위 칸과 합침. |---| 줄 위가 머리 줄
 //   {c:RRGGBB:글}    색 글자({c:RRGGBB/10:글}이면 크기도 10pt로)
 //   [사진 3열]       다음 빈 줄까지 "사진 파일 | 설명" 줄들(파일은 내용.md 기준 경로, jpg·png). 사진 정보(GPS 등)는 떼고 넣는다
@@ -34,6 +36,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readZip, writeZip } = require('./hwpx-zip');
+const { wrongWeekday } = require('./final-check');
 
 const BASE = path.join(__dirname, '..', 'assets', 'base.hwpx');
 const HU = 7200 / 25.4;                       // 1mm = 283.46 HWPUNIT
@@ -257,6 +260,15 @@ function parseSystem(body) {
     return { name, cells: parts.map(x => (x.includes(';') ? x.split(';').map(y => y.trim()).filter(Boolean) : x)) };
   });
 }
+const numOf = v => { const m = String(v).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? Math.max(0, +m[0]) : NaN; };   // ○(모름)는 NaN
+function parseBars(title, body) {
+  const items = body.filter(r => r.length >= 2).map(r => ({ name: r[0], label: r[1], value: numOf(r[1]), note: r[2] || '' }));
+  return { title, items };
+}
+function parseStack(title, body) {
+  const [head = [], ...rest] = body.filter(r => r.length >= 3);
+  return { title, keys: head.slice(1), rows: rest.map(r => ({ name: r[0], labels: r.slice(1), values: r.slice(1).map(numOf) })) };
+}
 function blocks(lines) {
   const out = [];
   let i = 0;
@@ -282,6 +294,13 @@ function blocks(lines) {
       while (i < lines.length && lines[i].trim()) body.push(lines[i++].trim());
       if (g[1] === '요약') out.push({ t: 'summary', title: g[2].trim(), items: body.map(x => x.replace(/^(?:[-·*]\s+|\d+\.\s+|[①-⑩]\s*)/, '')) });
       else out.push({ t: 'evidence', ...parseEvidence(g[2].trim(), body) });
+      continue;
+    }
+    if ((g = s.match(/^\[(막대|띠) ?그래프\s*[:：]?\s*([^\]]*)\]$/))) {
+      const body = [];
+      i++;
+      while (i < lines.length && lines[i].trim()) body.push(lines[i++].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim()));
+      out.push(g[1] === '막대' ? { t: 'bars', ...parseBars(g[2].trim(), body) } : { t: 'stack', ...parseStack(g[2].trim(), body) });
       continue;
     }
     if ((g = s.match(/^\[사진\s*(\d)?\s*열?\s*\]$/))) {
@@ -664,6 +683,84 @@ function gantt(d, b) {
   d.table(cols, rows, hs, { prev: d.gapTop(1.5), next: 1.5, flow: long(hs), repeat: long(hs) && !full });
 }
 
+// ---- 그래프: 그림이 아니라 표로 그린다(한글에서 글과 수를 바로 고치고, 흑백으로 찍어도 읽힌다)
+// 줄마다 끝나는 자리(mm)가 달라서, 모든 끝자리를 열 경계로 삼고 칸을 합쳐 막대를 만든다. 0.6mm보다 가까운 끝자리는 하나로 본다.
+function barGrid(ends, total) {
+  const cut = [0];
+  [...ends].sort((a, b) => a - b).forEach(x => { if (x - cut[cut.length - 1] >= 0.6 && total - x >= 0.6) cut.push(x); });
+  cut.push(total);
+  const at = x => cut.reduce((b, c, i) => (Math.abs(c - x) < Math.abs(cut[b] - x) ? i : b), 0);
+  return { cols: cut.slice(1).map((c, i) => +(c - cut[i]).toFixed(3)), at };
+}
+function chartFrame(d, b, names) {
+  const size = d.Z.table - 0.4;
+  const nameW = +Math.min(d.W * 0.4, Math.max(24, ...names.map(t => estMm(t, size) * 0.92 + 5))).toFixed(2);
+  const none = d.H.bf({});
+  const empty = (cs, bf = none) => ({ paras: d.para('', { line: 100 }, { size: 1 }, { inCell: true }), bf, cs, margin: [0, 0, 0, 0] });
+  const name = (t, rh) => ({ paras: d.cellParas(t, { size, color: d.C.text, font: d.L.font.table, align: 'RIGHT', line: 110 }), bf: none, margin: [0.5, 2.2, 0, 0], rh });
+  if (b.title) d.add(d.para(b.title, { align: 'LEFT', line: 130, prev: d.gapTop(1.5), next: 0.8, keepNext: true }, { size, color: d.C.ink, font: F.head }));
+  return { size, nameW, empty, name, rowH: t => +Math.max(5.6, d.lines(t, size, nameW - 2.7, 110, 0.92) + 0.6).toFixed(2) };
+}
+function bars(d, b) {
+  const items = b.items;
+  if (!items.length) return;
+  if (items.length > 15) throw new Error(`막대그래프 '${b.title}': 막대가 ${items.length}개입니다. 15개까지(나머지는 '그 밖'으로 묶거나 표로)`);
+  const { size, nameW, empty, name, rowH } = chartFrame(d, b, items.map(x => x.name));
+  const label = it => it.label + (it.note ? ` (${it.note})` : '');
+  const labW = Math.max(18, ...items.map(it => estMm(label(it), size) * 1.12 + 5));
+  const area = d.W - nameW, room = Math.max(30, area - labW);
+  const isPct = items.every(it => /%/.test(it.label) || Number.isNaN(it.value));
+  const max = Math.max(...items.map(it => it.value || 0), 1e-9), full = isPct ? Math.max(max, 50) : max;      // 비율은 작은 값이 부풀어 보이지 않게
+  const w = it => (it.value > 0 ? Math.max(0.8, it.value / full * room) : 0);
+  const { cols, at } = barGrid(items.map(w).filter(Boolean), area);
+  const official = d.kind === '공문', n = cols.length;
+  const on = official ? '#8C8C8C' : d.C.accent, soft = official ? '#BFBFBF' : tint(d.C.accent, 0.45);
+  const rows = [], hs = [];
+  items.forEach((it, i) => {
+    const k = it.value > 0 ? Math.max(1, at(w(it))) : 0, top = it.value === max;
+    const row = [name(it.name)];
+    if (k) row.push(empty(k, d.H.bf({ fill: top ? on : soft })));
+    row.push({ paras: d.cellParas(label(it), { size, color: d.C.text, font: top ? F.head : d.L.font.table, align: 'LEFT', line: 110 }), bf: d.H.bf({ l: k ? null : ['SOLID', 0.2, d.C.line] }), cs: n - k, margin: [1.4, 0.3, 0, 0] });
+    rows.push(row); hs.push(rowH(it.name));
+    if (i < items.length - 1) { rows.push([empty(n + 1)]); hs.push(1.2); }
+  });
+  d.table([nameW, ...cols], rows, hs, { prev: b.title ? 0 : d.gapTop(1.5), next: 2 });
+}
+function stack(d, b) {
+  const rs = b.rows, keys = b.keys;
+  if (!rs.length) return;
+  if (keys.length < 2 || keys.length > 6) throw new Error(`띠그래프 '${b.title}': 보기는 2~6개여야 합니다(지금 ${keys.length}개)`);
+  rs.forEach(r => { if (r.values.length !== keys.length) throw new Error(`띠그래프 '${b.title}'의 '${r.name}': 비율이 ${r.values.length}개, 보기는 ${keys.length}개입니다`); });
+  const { size, nameW, empty, name, rowH } = chartFrame(d, b, rs.map(x => x.name));
+  const area = +(d.W - nameW).toFixed(2), official = d.kind === '공문';
+  const shades = keys.map((_, i) => { const k = keys.length === 1 ? 0 : i / (keys.length - 1); return official ? toHex([90 + 150 * k, 90 + 150 * k, 90 + 150 * k]) : tint(d.C.accent, k * 0.88); });
+  const ends = rs.map(r => { const v = r.values.map(x => x || 0), tot = v.reduce((a, x) => a + x, 0); let acc = 0; return tot ? v.map(x => (acc += x) / tot * area) : null; });
+  const { cols, at } = barGrid(ends.filter(Boolean).flat(), area);
+  const n = cols.length, rows = [], hs = [];
+  rs.forEach((r, i) => {
+    const row = [name(r.name)];
+    if (!ends[i]) row.push({ paras: d.cellParas('○', { size, color: d.C.muted, font: d.L.font.table, align: 'CENTER', line: 110 }), bf: d.H.bf({ fill: d.C.head }), cs: n, margin: [0, 0, 0, 0] });
+    else {
+      let from = 0;
+      r.values.forEach((v, k) => {
+        const to = k === keys.length - 1 ? n : at(ends[i][k]);
+        if (to <= from) return;
+        const wide = cols.slice(from, to).reduce((a, x) => a + x, 0), t = String(r.labels[k]).replace(/%$/, '');
+        const dark = k < keys.length * 0.45;
+        const bf = d.H.bf({ fill: shades[k], l: from ? ['SOLID', 0.12, '#FFFFFF'] : null });
+        row.push(wide >= estMm(t, size - 0.6) + 1 ? { paras: d.cellParas(t, { size: size - 0.6, color: dark ? '#FFFFFF' : d.C.text, font: d.L.font.table, align: 'CENTER', line: 100 }), bf, cs: to - from, margin: [0, 0, 0, 0] } : empty(to - from, bf));
+        from = to;
+      });
+      if (from < n) row[row.length - 1].cs += n - from;      // 끝 보기가 0%면 앞 칸을 끝까지
+    }
+    rows.push(row); hs.push(rowH(r.name));
+    if (i < rs.length - 1) { rows.push([empty(n + 1)]); hs.push(1.2); }
+  });
+  d.table([nameW, ...cols], rows, hs, { prev: b.title ? 0 : d.gapTop(1.5), next: 0.6, keepNext: true });
+  const legend = keys.map((k, i) => `{c:${shades[i].slice(1)}:■} ${k}`).join('   ');
+  d.add(d.para(legend, { align: 'RIGHT', line: 130, next: 2 }, { size: size - 0.6, color: d.C.muted, font: d.L.font.table }));
+}
+
 // 체계도(hangeul-gosu blocks.system): 위에서 아래로 비전 → 목표 → 과제 → 세부 → 기대 효과, 줄 사이 ▼
 function system(d, b) {
   const { C, Z, L } = d;
@@ -806,7 +903,7 @@ function officialEnd(d, meta, lastBlock) {
       const endMark = i === att.length - 1 ? '  끝.' : '';
       d.add(d.para((i === 0 ? '붙임⇥' : '⇥') + num + a + endMark, { align: 'LEFT', line: 160, first: 0, hang: hw, prev: i === 0 ? 3 : 0, tab: 1 }, cpo));
     });
-  } else if (['table', 'gantt', 'system', 'summary', 'evidence'].includes(lastBlock)) {
+  } else if (['table', 'gantt', 'system', 'summary', 'evidence', 'bars', 'stack'].includes(lastBlock)) {
     d.add(d.para('  끝.', { align: 'LEFT', line: 160, prev: 1 }, cpo));
   } else {
     // 마지막 문단 끝에 두 칸 띄우고 끝.
@@ -858,13 +955,15 @@ function officialText(meta, bl) {
     else if (b.t === 'table') { out.push(''); b.rows.forEach(r => out.push(r.map(x => (x === '<' || x === '^' ? '' : x.replace(/<br\s*\/?>/gi, ' '))).join('\t'))); out.push(''); }
     else if (b.t === 'summary') { if (b.title) out.push(b.title); b.items.forEach((t, k) => out.push(`${CIRCLED[k] || '·'} ${t.replace(/\*\*/g, '')}`)); }
     else if (b.t === 'evidence') { if (b.title) out.push(b.title); b.items.forEach(it => out.push(`- ${it.name}: ${it.value}${it.unit}`)); if (b.source) out.push(`(자료: ${b.source})`); }
+    else if (b.t === 'bars') { if (b.title) out.push(b.title); b.items.forEach(it => out.push(`- ${it.name}: ${it.label}${it.note ? ` (${it.note})` : ''}`)); }
+    else if (b.t === 'stack') { if (b.title) out.push(b.title); b.rows.forEach(x => out.push(`- ${x.name}: ` + b.keys.map((k, i) => `${k} ${x.labels[i]}`).join(', '))); }
   }
   const att = asList(meta.붙임);
   while (out.length && !out[out.length - 1]) out.pop();
   if (att.length) {
     out.push('');
     att.forEach((a, i) => out.push((i === 0 ? '붙임  ' : '      ') + (att.length > 1 ? `${i + 1}. ` : '') + a + (i === att.length - 1 ? '  끝.' : '')));
-  } else if (bl.length && ['table', 'gantt', 'system', 'summary', 'evidence'].includes(bl[bl.length - 1].t)) out.push('  끝.');
+  } else if (bl.length && ['table', 'gantt', 'system', 'summary', 'evidence', 'bars', 'stack'].includes(bl[bl.length - 1].t)) out.push('  끝.');
   else out[out.length - 1] += '  끝.';
   return out.join('\n') + '\n';
 }
@@ -914,8 +1013,14 @@ function lint(meta, lines, kind, bl) {
     if (/(오전|오후)\s?\d{1,2}시/.test(t) && kind !== '가정통신문') out.push(`${where}: 시각은 24시각제 쌍점으로(14:30)`);
     if (/[—–]/.test(t)) out.push(`${where}: 줄표(—)는 쓰지 않는다`);
     if (/기대된다|라고 할 수 있다|시사하는 바가 크다/.test(t)) out.push(`${where}: 상투 끝맺음('기대된다' 등)을 뺀다`);
+    wrongWeekday(t).forEach(w => out.push(`${where}: 요일이 날짜와 다름 ${w}`));
+    if (/^[□○\-·]\s/.test(t.trim()) && !/[:：|]/.test(t) && /\d\s?(분|시간|일|주|개월|회|차례)$/.test(t.trim())) out.push(`${where}: 수치로 끝남. 무엇의 수치인지 붙인다(30분 → 30분 소요)`);
     if (kind === '공문' && /(첨부|별첨)\s/.test(t)) out.push(`${where}: '첨부·별첨' 대신 '붙임'`);
   }
+  bl.filter(b => b.t === 'stack').forEach(b => b.rows.forEach(x => {
+    const tot = x.values.reduce((a, v) => a + (v || 0), 0);
+    if (tot && Math.abs(tot - 100) > 1) out.push(`띠그래프 '${b.title}'의 '${x.name}': 합이 ${Math.round(tot * 10) / 10}%(100%쯤이어야 함)`);
+  }));
   if (kind === '공문') {
     let prev = 0;
     bl.forEach(b => {
@@ -958,7 +1063,7 @@ function main() {
   let cutDone = false, closed = false;
   for (const b of bl) {
     if (b.t === 'cut' && kind === '가정통신문' && !closed) { closing(d, meta); closed = true; }
-    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable, gantt, system, summary, evidence, photos,
+    ({ chapter, section, sub, bullet, item, note, text, box, table: dataTable, gantt, system, summary, evidence, photos, bars, stack,
       break: () => { d.pendingBreak = true; }, cut: x => { cut(x); cutDone = true; } })[b.t](d, b);
   }
   if (kind === '가정통신문' && !closed) closing(d, meta);

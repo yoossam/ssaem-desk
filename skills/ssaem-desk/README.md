@@ -425,5 +425,6 @@ node scripts/py.js hwp2hwpx.py 원본.hwp 사본.hwpx        # 렌더러의 파�
 
 - [한글 고수 (hangeul-gosu)](https://github.com/yoorrard/hangeul-gosu), MIT, © 2026 유영재: 계획서·공문서 바탕 `assets/base.hwpx`(template/), `make-doc.js`의 생김새(formal 프리셋의 글꼴·색·장 제목 띠·번호 칸 절 제목·선 표·체계도·추진 일정 막대표, 내어쓰기 방식), `references/문서_규칙.md`(rules/·refs/를 다시 씀), 쪽 그림·꼬리 줄(`render.js`), `.hwp` 변환(`hwp2hwpx.py`), 전후 목록(`diff.js`), 렌더러 준비(`setup-renderer.js`). 라이선스: 저장소 맨 위 `third_party/hangeul-gosu.LICENSE`.
 - 공문서 표기 근거: 「행정업무의 운영 및 혁신에 관한 규정」과 시행규칙, 행정안전부 「행정업무운영 편람」.
+- [교무실 Claude 스킬 (teacher-claude-skills)](https://github.com/tigerjk9/teacher-claude-skills), MIT, 닷커넥터(김진관): 설문 결과 보고서의 짜임과 시사점 쓰는 법, 내보내기 전 남은 옛 글 점검, 개조식 줄을 수치로 끝내지 않는 규칙의 생각을 빌려 새로 썼다(코드는 가져오지 않음).
 - 쪽 그림 렌더러: [rhwp (@rhwp/core)](https://www.npmjs.com/package/@rhwp/core), MIT. `.hwp` 읽기: [python-hwpx](https://pypi.org/project/python-hwpx/), Apache-2.0. PDF 읽기: [pdfplumber](https://github.com/jsvine/pdfplumber), MIT.
 - 성취기준: 교육부 2022 개정 교육과정 (통합교과 2026 고시).
